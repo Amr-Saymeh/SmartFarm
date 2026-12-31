@@ -36,4 +36,4 @@ From the folder containing **Simulation** and **Source**, run the following comm
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Source\Check-Source.ps1
 ```
 
-For development, use a separate copy of Source and Node.js 24. Run `npm install`, `npm run build` and `npm test` inside `SmartFarm/mobile` to generate the phone libraries and icons. Then run `npm ci` and `npm test` inside `SmartFarm/gateway`. The controller build steps are in the firmware guide. The launchers in Source are for development. The playable farm is under Simulation.
+For development, use a separate copy of Source and Node.js 24. Run `npm install`, `npm run build` and `npm test` inside `SmartFarm/mobile` to generate the phone libraries and icons. Then run `npm ci` and `npm test` inside `SmartFarm/gateway`. The controller build steps are in the firmware guide. All launchers are in [Simulation](../Simulation).

@@ -1,4 +1,4 @@
--- One current phone and one pending command per farm. Never store the pairing
+-- Each phone has its own farm key and command slot. Never store the pairing
 -- code, farm key or phone key directly. Only their separate SHA-256 digests.
 -- A short invitation has a pin: prefix on code and a pending: prefix on a
 -- requesting phone. Approval clears code and removes the phone prefix. No

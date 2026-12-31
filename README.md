@@ -1,6 +1,6 @@
 # SmartFarm
 
-**[Download SmartFarm from GitHub Releases](https://github.com/Amr-Saymeh/SmartFarm/releases/tag/game-v1)**
+**[Download SmartFarm from GitHub Releases](https://github.com/Amr-Saymeh/SmartFarm/releases/latest)**
 
 Under **Assets**, choose **Source code (zip)**. Extract the whole ZIP, then run `Simulation\Start-SmartFarm.bat` on Windows. The launcher downloads the two game files once (about 605 MB total).
 
@@ -18,17 +18,17 @@ The circuit runs on its own. [ThingSpeak](https://thingspeak.mathworks.com/chann
 
 ## Run the farm on Windows
 
-1. Open [GitHub Releases](https://github.com/Amr-Saymeh/SmartFarm/releases/tag/game-v1) and select **Assets → Source code (zip)**. Extract the whole ZIP to a short, writable path such as `C:\Farm`.
+1. Open [GitHub Releases](https://github.com/Amr-Saymeh/SmartFarm/releases/latest) and select **Assets → Source code (zip)**. Extract the whole ZIP to a short, writable path such as `C:\Farm`.
 2. In the extracted folder, open `Simulation` and double-click `Start-SmartFarm.bat`. Keep the console open. The launcher checks and reuses the game files. The full course ZIP already includes both.
 3. Choose **Enter farm**. Click a field and open the [Node-RED dashboard](http://127.0.0.1:18880/farm-dashboard/) on the same PC. Choose the same area in the dashboard.
-4. When you finish, exit the game and run [Stop-SmartFarm.bat](Simulation/Stop-SmartFarm.bat).
+4. When you finish, exit the game. [Stop-SmartFarm.bat](Simulation/Stop-SmartFarm.bat) stops services started by this copy. If the console says it reused another copy, use the stop file in the folder it names.
 
 Use Windows 10 or 11 (x64). The Unreal Editor and a Wokwi CI subscription are unnecessary. For a DirectX 12 error, run `Start-SmartFarm.bat --dx11` from the Simulation folder.
 
 <details>
 <summary>If the automatic download fails</summary>
 
-Download both files from [Releases](https://github.com/Amr-Saymeh/SmartFarm/releases/tag/game-v1) and put them in these folders inside the extracted project.
+Download both files from the [Windows game files release](https://github.com/Amr-Saymeh/SmartFarm/releases/tag/game-v1) and put them in these folders inside the extracted project.
 
 | File | Destination folder |
 | --- | --- |
@@ -60,7 +60,7 @@ These links work on the PC running SmartFarm.
 | --- | --- |
 | [Dashboard](http://127.0.0.1:18880/farm-dashboard/) | Compare probes, watch water flow and inspect faults for one area. |
 | [Node-RED editor](http://127.0.0.1:18880/farm-editor/) | Follow the **Farm Automation** and **Dashboard** flows. |
-| [Pair a phone](http://127.0.0.1:18880/farm/phone) | Create a four-digit code, enter it in [SmartFarm Pocket](https://smartfarm-pocket.pages.dev/) and approve it on the PC. |
+| [Pair phones](http://127.0.0.1:18880/farm/phone) | Create a four-digit code, enter it in [SmartFarm Pocket](https://smartfarm-pocket.pages.dev/) and approve it on the PC. Select **Pair another phone** for each additional device. |
 | [ThingSpeak setup](http://127.0.0.1:18880/farm/setup) | Configure uploads with your own authorized keys. Local control works offline. |
 
 ## Project files

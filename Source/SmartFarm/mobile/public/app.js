@@ -85,8 +85,8 @@ function pairPage(code='',message=''){
     '<form id="pair"><label for="code">'+(legacy?'Pairing code':'4-digit PIN')+'</label><input type="text" name="code" id="code" required autocomplete="one-time-code" spellcheck="false" '+(legacy?'maxlength="14"':'inputmode="numeric" placeholder="– – – –" maxlength="4"')+'>'+
     '<p class="problem" role="alert" id="problem"></p><button class="primary full" id="connect">'+icon('link-2')+'Connect to farm</button></form>'+
     '<section class="how"><h2>Where’s my code?</h2><ol>'+
-    '<li>Start SmartFarm on your PC.</li><li>Open <b>Pair your phone</b> from the launcher and select <b>Create pairing code</b>.</li><li>Enter the PIN within two minutes or scan the QR. Approve the phone on your PC.</li></ol></section>'+
-    '<div class="footnote">'+icon('lock-keyhole')+'Only one phone can pair at a time</div>'
+    '<li>Start SmartFarm on your PC.</li><li>Open <b>Pair your phone</b> from the launcher and select <b>Create pairing code</b> or <b>Pair another phone</b>.</li><li>Enter the PIN within two minutes or scan the QR. Approve the phone on your PC.</li></ol></section>'+
+    '<div class="footnote">'+icon('lock-keyhole')+'Each phone needs its own PIN and PC approval.</div>'
   $('problem').textContent=message
   const input=$('code')
   const format = value => !legacy ? value.replace(/\D/g,'').slice(0,4) : (value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12).match(/.{1,4}/g)||[]).join(' ')

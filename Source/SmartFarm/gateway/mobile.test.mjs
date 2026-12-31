@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { FarmGateway } from './gateway.mjs';
-import { PhoneBridge, snapshot } from './mobile.mjs';
+import { PhoneBridge, PhoneHub, snapshot } from './mobile.mjs';
 import { sampleFrom } from './protocol.mjs';
 
 const command = {
@@ -277,4 +277,116 @@ test('transient failures retry even if a fire went out, without re-alerting afte
     assert.equal(bridge.pushIssue,false);
     await bridge.tick();
     assert.equal(tries,2);
+});
+
+// Begin with the original single-phone file so upgrades exercise the same path as restarts.
+async function twoPhones(t) {
+    const { farm, bridge, pair, send } = await setup(t);
+    await pair();
+    const first = { paired: true, endpoint: 'first', replies: [] };
+    const second = { paired: false, endpoint: 'second', replies: [] };
+    const channels = new Map([[bridge.identity.farm, first]]);
+    const pushes = [];
+    const deliver = async (_, sub, alerts) => pushes.push({ endpoint: sub.endpoint, alerts });
+    async function relay(route, body) {
+        if (route === 'open') {
+            channels.set(body.farm, second);
+            return {};
+        }
+        const device = channels.get(body.farm);
+        if (!device) throw Object.assign(new Error('Expired'), { status: 401 });
+        if (route === 'close') return channels.delete(body.farm);
+        if (route === 'approve') {
+            device.paired = body.confirm === '047';
+            return {};
+        }
+        if (body.data) device.data = body.data;
+        if (!device.paired) return { paired: false, confirm: '047' };
+        if (body.ack) {
+            device.replies.push(body.ack);
+            if (body.ack.id === device.command?.id) device.command = null;
+        }
+        return { paired: true, command: device.command, subscription: { endpoint: device.endpoint } };
+    }
+    async function restore() {
+        const hub = new PhoneHub(farm, dirname(bridge.file), relay, deliver);
+        farm.mobile = hub;
+        await hub.load();
+        await hub.tick();
+        await hub.tick();
+        return hub;
+    }
+    send({ probes: [], fireSequence: 0 });
+    const hub = await restore();
+    const [original] = (await hub.action('status')).phones;
+    assert.ok(original.paired);
+    const { invite } = await hub.action('open');
+    await new Promise(setImmediate);
+    await hub.tick();
+    assert.equal(channels.size, 2);
+    assert.equal(first.data.run, sample.run);
+    assert.equal(second.data, undefined);
+    await assert.rejects(hub.action('approve', { id: original.id, confirm: '047' }));
+    await hub.action('approve', { id: invite.id, confirm: '047' });
+    await new Promise(setImmediate);
+    await hub.tick();
+    assert.equal(second.data.run, sample.run);
+    return { hub, first, second, send, restore, pushes, original };
+}
+
+test('both phones restore and receive fire alerts, then only the selected phone disconnects', async t => {
+    const { restore, send, pushes, original } = await twoPhones(t);
+    const hub = await restore();
+    const { phones } = await hub.action('status');
+    assert.equal(phones.length, 2);
+    assert.ok(phones.every(p => p.paired && p.subscribed));
+    send({ seq: 2, probes: [], fireActive: true, fireSequence: 1 });
+    await hub.tick();
+    const fires = pushes.filter(p => p.alerts.some(a => a.kind === 'fire'));
+    assert.deepEqual(fires.map(p => p.endpoint).sort(), ['first', 'second']);
+    await assert.rejects(hub.action('close', {}));
+    const added = phones.find(p => p.name !== original.name);
+    await hub.action('close', { id: added.id });
+    const remaining = await restore();
+    const state = await remaining.action('status');
+    assert.equal(state.phones.length, 1);
+    await remaining.action('test', { id: state.phones[0].id });
+    assert.equal(pushes.at(-1).endpoint, 'first');
+});
+
+test('simultaneous commands to one field return results only to the requesting phone', async t => {
+    const { hub, first, second, send } = await twoPhones(t);
+    first.command = command;
+    second.command = { ...command, id: otherId, mode: 'pause' };
+    await hub.tick();
+    const ids = new Set();
+    for (const seq of [2, 3]) {
+        const next = hub.currentCommand();
+        assert.ok(next);
+        ids.add(next.id);
+        send({ seq, mobileAck: { ...ack, id: next.id } });
+        await hub.tick();
+    }
+    assert.equal(ids.size, 2);
+    assert.deepEqual(first.replies, [ack]);
+    assert.deepEqual(second.replies, [{ ...ack, id: otherId }]);
+    assert.equal(hub.currentCommand(), undefined);
+});
+
+test('notification settings survive a gateway restart before the game starts', async t => {
+    const { farm, bridge, reply, pair } = await setup(t);
+    await pair();
+    reply.subscription = { endpoint: 'subscribed' };
+    const hub = new PhoneHub(farm, dirname(bridge.file), bridge.call);
+    await hub.load();
+    await hub.tick();
+    const state = await hub.action('status');
+    assert.equal(state.live, false);
+    assert.equal(state.phones[0].subscribed, true);
+    const { invite } = await hub.action('open');
+    await assert.rejects(hub.action('open'));
+    await hub.action('close', { id: invite.id });
+    const original = await hub.action('status');
+    assert.equal(original.phones[0].id, state.phones[0].id);
+    assert.equal(original.invite, null);
 });

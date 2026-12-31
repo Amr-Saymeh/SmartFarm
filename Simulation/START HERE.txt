@@ -13,6 +13,7 @@ The full submission already includes them.
 Press W for Wokwi, T for ThingSpeak or L for all links.
 Press Q to leave services running.
 Press S when available or run Stop-SmartFarm.bat to stop this copy.
+If the console says it reused services, stop them from the folder it names.
 For services only, run Start-SmartFarm.bat --services-only in Command Prompt.
 For a DirectX 12 startup error, try Start-SmartFarm.bat --dx11.
 Use the editor link below for this project. Running node-red.cmd by itself
@@ -47,9 +48,10 @@ from the browser menu (on iPhone, Share > Add to Home Screen). Open the
 installed app and enter the four digits within two minutes. Scan the QR
 instead to use your browser. Match the number and approve on the PC.
 Keep the farm running. Enable notifications in Alerts, then use Send test
-notification on the PC. Swipe or tap to switch areas. Controls can run
+on the PC. Swipe or tap to switch areas. Controls can run
 one sprinkler, the selected area, or the whole farm for 10 seconds.
-One phone pairs at a time. Disconnect on the PC to stop sharing.
+Select Pair another phone to add a device. Each gets its own PIN.
+Use Send test or Disconnect next to the phone you want to manage.
 
 Local links while running
 Dashboard        http://127.0.0.1:18880/farm-dashboard/

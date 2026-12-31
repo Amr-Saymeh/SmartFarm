@@ -1,48 +1,215 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pair your phone • SmartFarm</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pair your phone · SmartFarm Pocket</title>
 <style>
-*{box-sizing:border-box}body{background:#101a15;color:#fff6e1;margin:0;display:grid;place-items:center;min-height:100svh;font:16px/1.5 system-ui,sans-serif}
-main{width:min(450px,94vw);padding:32px;background:#1b2921;border:1px solid #394b3b;border-radius:26px;box-shadow:0 20px 70px #0004;text-align:center}
-b{color:#e8bd70}h1{font-size:30px;line-height:1.15;margin:23px 0 6px;letter-spacing:-.8px}p{color:#bfcebf;margin:14px 0 24px}
-a{color:#bde4a2}button{font:inherit;cursor:pointer;font-weight:700;background:#edc276;color:#1b291f;border:0;border-radius:14px;width:100%;padding:13px 8px}button:disabled{opacity:.6}button+button{background:#344338;color:#efeada;margin-top:9px}
-#qr svg{width:212px;max-width:100%;border-radius:14px}code{font-size:23px;font-weight:bold;letter-spacing:1px}small{display:block;margin:5px auto 18px;color:#bfcfc2}#live{font-size:14px;color:#b9da98}footer{margin-top:22px;font-size:13px}#error{color:#ffbf99}
-code{display:block;font-size:38px;letter-spacing:8px;margin-top:12px}#test{background:#344338;color:#efeada}#result{color:#b9da98}
-</style></head><body><main>
-<b>SmartFarm &nbsp; / &nbsp; Pocket</b><h1 id="title">Pair your phone</h1>
-<div id="live"></div><p id="hint"></p>
-<section id="show" hidden><div id="qr"></div><code id="key"></code><small id="expiry"></small></section>
-<div role="status" id="error"></div>
-<div role="status" id="result"></div>
-<button id="approve" hidden>Approve phone</button>
-<button id="test" hidden>Send test notification</button>
-<button id="start" hidden>Create pairing code</button><button id="stop" hidden>Disconnect phone</button>
-<footer><a href="https://smartfarm-pocket.pages.dev/" rel="noreferrer">smartfarm-pocket.pages.dev</a></footer>
-</main><script>
-const $=id=>document.getElementById(id);let last,working=false;
-async function update(action) {
- if(working)return;
- if(action==='close'&&last?.paired&&!confirm('Disconnect this phone from your farm?'))return;
- working=true;$('start').disabled=$('stop').disabled=true;
- try{
-  const response=await fetch('/farm/phone/'+action,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(action==='approve'?{confirm:last.confirm}:{})});
-  if(!response.ok)throw Error();
-  const s=await response.json();
-  $('live').textContent=s.live?'Farm running':'Enter the farm and resume the simulation for live readings.';
-  $('title').textContent=s.paired?'Phone paired':s.confirm?'Check the number':s.code?'Scan or enter the PIN':'Pair your phone';
-  $('hint').textContent=s.paired?(s.subscribed?'Phone notifications are enabled. Send a test to check delivery.':'Open Alerts on your phone and enable notifications while the farm is running.'):s.confirm?'Approve only if this number matches the one on your phone.':s.code?'Scan the QR or enter these four digits in SmartFarm Pocket. Then approve the phone here.':'Pair one phone to share live readings and control this simulation through Cloudflare. You can disconnect it here at any time.';
-  $('show').hidden=!s.code&&!s.confirm;
-  if(s.code!==last?.code || s.confirm!==last?.confirm){$('qr').innerHTML=s.qr||'';$('key').textContent=s.confirm||s.code||''}
-  $('expiry').textContent='Single use · '+Math.max(0,Math.ceil((s.expires-Date.now())/1000))+' seconds left';
-  $('start').hidden=!!s.code||!!s.confirm||s.paired;$('stop').hidden=!s.code&&!s.confirm&&!s.paired;$('stop').textContent=s.confirm?'Reject request':s.code?'Cancel pairing':'Disconnect phone';
-  $('approve').hidden=!s.confirm;
-  $('test').hidden=!s.paired||!s.subscribed;
-  if(action==='test')$('result').textContent='Test accepted by the push service. Check your phone.';
-  if(!s.paired)$('result').textContent='';
-  $('error').textContent=s.failed?'Reconnecting to SmartFarm Pocket…':s.pushIssue?'Notification failed. Turn phone notifications off and on in Alerts.':'';
-  last=s;
- }catch{if(action==='test')$('result').textContent='Test failed. Re-enable notifications in Alerts.';else $('error').textContent='Connection failed. Check the launcher and your Internet connection.'}
- finally{working=false;$('start').disabled=$('stop').disabled=false}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px 14px;background:#101a15;color:#fff6e1;font:16px/1.5 system-ui,sans-serif}
+main{width:min(540px,100%);min-width:0;padding:clamp(20px,5vw,32px);background:#1b2921;border:1px solid #394b3b;border-radius:24px;box-shadow:0 18px 56px #0003}
+header,.brand,.actions,.device,.name{display:flex;align-items:center;gap:9px}
+header,.device{justify-content:space-between;flex-wrap:wrap}
+.brand{color:#edc276;font-weight:700;letter-spacing:-.35px}
+header svg{width:24px;height:24px}
+#live{color:#c1cfc0;font-size:13px}
+#live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:7px;vertical-align:2px}
+#live.on,a,#notice{color:#b9dfaa}
+h1{font-size:clamp(26px,6vw,32px);line-height:1.15;letter-spacing:-.8px;margin:24px 0 8px}
+p{margin:0 0 20px;color:#c7d5c8;font-size:15px}
+button{font:inherit;cursor:pointer;font-weight:650;background:#edc276;color:#1b291f;border:0;border-radius:12px;padding:13px 16px;min-height:44px}
+button:hover{filter:brightness(1.08)}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid #ffe4a9;outline-offset:3px}
+#start{width:100%}
+#show{text-align:center}
+#qr svg{display:block;margin:auto;width:194px;height:auto;max-width:100%;border-radius:14px}
+code{display:block;letter-spacing:8px;padding-left:8px;font:bold 38px/1.3 ui-monospace,monospace;margin-top:12px}
+#expiry{display:block;font-size:13px;margin:3px 0 18px;color:#becfc0;font-variant-numeric:tabular-nums}
+.actions button{flex:1}
+.secondary,.test{background:#34483a;color:#f3f0de}
+#notice,#error{font-size:14px;margin:14px 0 0}
+#notice:empty,#error:empty{display:none}
+#error,.warning{color:#ffbf99}
+#phones{padding:0;margin:20px 0 0;list-style:none}
+#phones:empty{display:none}
+.device{padding:16px 0;border-top:1px solid #3c5042}
+.name{min-width:140px;flex:1;gap:12px}
+.name svg{width:22px;flex-shrink:0;color:#b9dfaa}
+small{display:block;color:#c0cec1;font-size:13px;margin-top:1px}
+.device button{font-size:13px;padding:9px 12px;min-height:40px;border-radius:10px;white-space:nowrap}
+.disconnect{color:#ffc9ab;border:1px solid #5a5141;background:none}
+footer{text-align:center;border-top:1px solid #3c5042;padding-top:17px;margin-top:22px;font-size:14px}
+#phones:not(:empty)+footer{margin-top:0}
+a{text-underline-offset:4px}
+@media(max-width:530px){.name,.device .actions{flex-basis:100%}.device button{min-height:44px}.device .actions{padding-top:4px}.actions button{padding-inline:7px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-8C12 7 15 4 22 4c0 6-4 9-10 9ZM12 17C6 17 2 14 2 8c6 0 10 3 10 9ZM7 21h10"/></svg>
+    SmartFarm Pocket
+  </div>
+  <span id="live">Connecting…</span>
+</header>
+<h1 id="title">Pair your phone</h1>
+<p id="hint"></p>
+<button id="start" hidden>Create pairing code</button>
+<section id="show" hidden>
+  <div id="qr" aria-hidden="true"></div>
+  <code id="key"></code><span id="expiry"></span>
+  <div class="actions">
+    <button id="approve" hidden>Approve phone</button>
+    <button id="stop" class="secondary">Cancel pairing</button>
+  </div>
+</section>
+<div role="alert" id="error"></div>
+<div role="status" id="notice"></div>
+<ul id="phones" aria-label="Phones"></ul>
+<footer><a href="https://smartfarm-pocket.pages.dev/" target="_blank" rel="noreferrer">smartfarm-pocket.pages.dev</a></footer>
+</main>
+<template id="device">
+  <li class="device">
+    <div class="name">
+      <svg viewBox="0 0 24 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="2" width="16" height="26" rx="3.5"/><path d="M10 6h4M11 24h2"/></svg>
+      <div><strong></strong><small></small></div>
+    </div>
+    <div class="actions">
+      <button class="test">Send test</button>
+      <button class="disconnect">Disconnect</button>
+    </div>
+  </li>
+</template>
+<script>
+const $ = id => document.getElementById(id);
+let last, changing = false, poll, noticeTimer;
+const rows = new Map();
+
+function notify(message) {
+  clearTimeout(noticeTimer);
+  $('notice').textContent = message;
+  if (message) noticeTimer = setTimeout(() => notify(''), 6000);
 }
-for(const [id,action] of [['start','open'],['stop','close'],['approve','approve'],['test','test']]) $(id).onclick=()=>update(action);
-update('status');setInterval(()=>{if(!document.hidden)update('status')},1200)
-</script></body></html>
+
+function renderPhones(phones) {
+  for (const [id, row] of rows) {
+    if (!phones.some(phone => phone.id === id)) {
+      row.remove();
+      rows.delete(id);
+    }
+  }
+  for (const {id, name, paired, subscribed, failed, pushIssue} of phones) {
+    let row = rows.get(id);
+    if (!row) {
+      row = $('device').content.firstElementChild.cloneNode(true);
+      row.querySelector('strong').textContent = name;
+      const test = row.querySelector('.test');
+      test.setAttribute('aria-label', 'Send test notification to ' + name);
+      test.onclick = () => update('test', {id}, name);
+      const disconnect = row.querySelector('.disconnect');
+      disconnect.setAttribute('aria-label', 'Disconnect ' + name);
+      disconnect.onclick = () => {
+        if (confirm('Disconnect ' + name + '? It will need a new code to access this farm.')) update('close', {id}, name);
+      };
+      rows.set(id, row);
+      $('phones').append(row);
+    }
+    const status = row.querySelector('small');
+    status.textContent = failed ? 'Reconnecting…' : !paired ? 'Connecting…'
+      : pushIssue ? 'Turn notifications off and on in Alerts.'
+      : subscribed ? 'Notifications on' : 'Enable notifications in Alerts.';
+    status.classList.toggle('warning', failed || pushIssue);
+    row.querySelector('.test').hidden = !paired || !subscribed || failed;
+  }
+}
+
+function render(state) {
+  const {live, phones, invite} = state;
+  const restoring = invite && !invite.confirm && !invite.code;
+  $('live').textContent = live ? 'Farm running' : 'Waiting for farm';
+  $('live').classList.toggle('on', live);
+  $('title').textContent = invite?.confirm ? 'Check the number' : invite ? 'Pair ' + invite.name
+    : phones.length ? 'Paired phones' : 'Pair your phone';
+  $('hint').textContent = invite?.failed ? 'Reconnecting to SmartFarm Pocket…'
+    : invite?.confirm ? 'Approve only if this number matches the one on the new phone.'
+    : restoring ? 'Restoring the pairing request…'
+    : invite ? 'Scan this code or enter the four digits in SmartFarm Pocket. Then approve the phone here.'
+    : !live ? 'Enter the farm and resume the simulation for live readings.'
+    : phones.length ? 'Each phone can view readings and control this farm.'
+    : 'Connect a phone to see readings, control the farm and receive alerts.';
+  $('start').hidden = !!invite;
+  $('start').textContent = phones.length ? 'Pair another phone' : 'Create pairing code';
+  $('show').hidden = !invite;
+  if (invite?.qr !== last?.invite?.qr || invite?.confirm !== last?.invite?.confirm) {
+    $('qr').innerHTML = invite?.confirm ? '' : invite?.qr || '';
+  }
+  $('key').textContent = invite?.confirm || invite?.code || '';
+  $('approve').hidden = !invite?.confirm;
+  $('stop').textContent = invite?.confirm ? 'Reject request' : 'Cancel pairing';
+  const seconds = Math.max(0, Math.ceil(((invite?.expires || 0) - Date.now()) / 1000));
+  $('expiry').textContent = !invite || restoring ? '' : seconds ? 'Single use · ' + seconds + ' seconds left' : 'Code expired';
+  if (JSON.stringify(phones) !== JSON.stringify(last?.phones)) renderPhones(phones);
+  last = state;
+}
+
+async function update(action, body = {}, name = '') {
+  const editing = action !== 'status';
+  if (changing || (!editing && poll)) return;
+  const request = new AbortController();
+  if (editing) {
+    changing = true;
+    poll?.abort();
+    notify('');
+    document.querySelectorAll('button').forEach(button => button.disabled = true);
+  } else poll = request;
+  let refresh = false;
+  try {
+    const response = await fetch('/farm/phone/' + action, {
+      method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body), signal:request.signal
+    });
+    if (response.status === 409 && editing) {
+      refresh = true;
+      notify('Pairing changed. Check the current phones and try again.');
+      return;
+    }
+    if (!response.ok) throw Error();
+    const state = await response.json();
+    if (request.signal.aborted) return;
+    $('error').textContent = '';
+    if (action === 'test') notify('Test sent. Check ' + name + ' for a notification.');
+    if (action === 'approve') notify(name + ' paired.');
+    if (action === 'close' && name) notify(name + ' disconnected.');
+    if (!editing && last?.invite && !state.invite && !state.phones.some(p => p.id === last.invite.id)) {
+      notify('Pairing ended. Create a new code to try again.');
+    }
+    render(state);
+  } catch {
+    if (request.signal.aborted) return;
+    if (editing) notify(action === 'test' ? 'Test failed. Check notifications in Alerts on ' + name + '.' : 'Could not complete that request. Check the connection and try again.');
+    else $('error').textContent = 'Cannot reach the farm. Check the launcher.';
+  } finally {
+    if (poll === request) poll = null;
+    if (editing) {
+      changing = false;
+      document.querySelectorAll('button').forEach(button => button.disabled = false);
+      if (refresh) update('status');
+    }
+  }
+}
+$('start').onclick = () => update('open');
+$('approve').onclick = () => {
+  const {id, name, confirm} = last.invite;
+  update('approve', {id, confirm}, name);
+};
+$('stop').onclick = () => update('close', {id:last.invite.id});
+function refresh() { if (!document.hidden) update('status'); }
+document.addEventListener('visibilitychange', refresh);
+setInterval(refresh, 1200);
+update('status');
+</script>
+</body>
+</html>

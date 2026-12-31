@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import { readFile, writeFile, rename, unlink } from 'node:fs/promises';
+import { readdir, readFile, writeFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { mobileAlerts } from './mobile-alerts.mjs';
 import { topicRoot } from './protocol.mjs';
@@ -16,7 +16,7 @@ async function relay(route, body) {
     return r.json();
 }
 
-export function snapshot(farm, now, pushKey) {
+export function snapshot(farm, now, pushKey, device = farm.mobile) {
     const rows = Object.entries(farm.health(true).controllers)
         .filter(([, row]) => row.sample?.controls && now - row.updatedAt < 4500);
     if (!rows.length) return null;
@@ -29,8 +29,8 @@ export function snapshot(farm, now, pushKey) {
     const alerts = mobileAlerts(areas);
     // The dashboard and phone share Node-RED's MQTT wildcard averages. Detect
     // fires above using the hottest reading, before applying display means.
-    return { at:now, run, fires:farm.mobile?.fires?.filter(f=>f.run===run) ?? [],
-        pushIssue:!!farm.mobile?.pushIssue, areas:areas.map(({ equipment, thresholds, decision, ...a }) => {
+    return { at:now, run, fires:device?.fires?.filter(f=>f.run===run) ?? [],
+        pushIssue:!!device?.pushIssue, areas:areas.map(({ equipment, thresholds, decision, ...a }) => {
         const state = farm.controllers.get(a.controller);
         const sensor = state?.means && farm.broker ? farm.displaySample(state).sensor : a.sensor;
         return { ...a, sensor, reason:decision?.reason };
@@ -128,7 +128,12 @@ export class PhoneBridge {
     observe(sample, now) {
         if (!this.identity) return;
         const { controller, run, fireActive, fireSequence:n } = sample;
-        let urgent = sample.mobileAck?.id && this.pending?.command.id===sample.mobileAck.id;
+        const item = this.pending;
+        let urgent = item && !item.ack && sample.mobileAck?.id===item.command.id &&
+            controller===item.command.controller && run===item.command.run;
+        // Hold onto this phone's result even if another phone gets a reply
+        // from the same field before the relay has finished syncing.
+        if (urgent) item.ack = sample.mobileAck;
         if (Number.isSafeInteger(n)) {
             const prev = this.sequences.get(controller);
             const before = prev?.run===run ? prev.n : 0;
@@ -209,7 +214,7 @@ export class PhoneBridge {
     }
     currentCommand() {
         const item = this.pending;
-        if (!item || !this.identity || Date.now() >= item.until) return;
+        if (!item || item.ack || !this.identity || Date.now() >= item.until) return;
         const row = this.farm.controllers.get(item.command.controller);
         if (!row?.sample || row.sample.run !== item.command.run || Date.now()-row.sampleAt>=4500 ||
             row.sample.mobileAck?.id === item.command.id) return;
@@ -227,11 +232,11 @@ export class PhoneBridge {
         if (!identity || this.busy || this.editing || Date.now() < this.retry) return;
         this.busy = true;
         try {
-            const data = snapshot(this.farm, Date.now(), identity.keys.publicKey);
+            const data = snapshot(this.farm, Date.now(), identity.keys.publicKey, this);
             // Nothing leaves the PC until the owner requests pairing. Idle farms stop polling.
             if (!data && !this.wasLive && this.paired && !this.failed) return;
             const item = this.pending?.command;
-            const last = item && this.farm.controllers.get(item.controller)?.sample?.mobileAck;
+            const last = this.pending?.ack ?? (item && this.farm.controllers.get(item.controller)?.sample?.mobileAck);
             const ack = last && last.id === item.id ? last : null;
             const reply = await this.call('sync',{ farm:identity.farm, data:this.paired ? data : null, ack });
             if (identity !== this.identity || this.editing) return;
@@ -252,6 +257,7 @@ export class PhoneBridge {
                 this.trace(command);
             }
             if (data) this.pushUpdates(data,reply.subscription);
+            else this.subscription = reply.subscription; // Keep the device status accurate while the farm is idle.
         } catch (e) {
             if (identity !== this.identity || this.editing) return;
             if (e.status === 401) await this.close(false);
@@ -263,9 +269,118 @@ export class PhoneBridge {
     }
 }
 
+// Each approval gets an independent relay identity and push subscription.
+// Only the local gateway combines them into one farm. Never expose keys to the PC page.
+const conflict = () => Object.assign(new Error('Phone list changed'), { status:409 });
+
+export class PhoneHub {
+    constructor(farm, directory, call = relay, deliver = notify) {
+        this.farm = farm;
+        this.directory = directory;
+        this.call = call;
+        this.deliver = deliver;
+        this.devices = new Map();
+    }
+    device(number) {
+        // Keep the original filename and keys for the first phone.
+        const file = number === 1 ? 'phone.local.json' : 'phone-' + number + '.local.json';
+        const bridge = new PhoneBridge(this.farm, join(this.directory,file), this.call, this.deliver);
+        // Never use a reusable slot number or a secret for a UI action.
+        return { id:randomBytes(12).toString('hex'), name:'Phone '+number, number, bridge };
+    }
+    async load() {
+        for (const file of await readdir(this.directory)) {
+            const match = /^phone(?:-([1-9]\d*))?\.local\.json$/.exec(file);
+            if (!match || match[1]==='1') continue;
+            const device = this.device(Number(match[1] || 1));
+            await device.bridge.load();
+            if (device.bridge.identity) this.devices.set(device.id,device);
+        }
+    }
+    observe(sample, now) {
+        for (const {bridge} of this.devices.values()) bridge.observe(sample,now);
+    }
+    currentCommand() {
+        // Unreal accepts one command per poll. Service the oldest live request
+        // until its result arrives, then immediately offer the next one.
+        let first;
+        for (const {bridge} of this.devices.values()) {
+            if (bridge.currentCommand() && (!first || bridge.pending.until < first.until))
+                first = bridge.pending;
+        }
+        return first?.command;
+    }
+    async tick() {
+        await Promise.all([...this.devices.values()].map(async ({id,bridge}) => {
+            await bridge.tick();
+            if (!bridge.identity && !bridge.editing) this.devices.delete(id);
+        }));
+    }
+    status() {
+        const phones = [];
+        let invite = null;
+        const now = Date.now();
+        for (const {id,name,bridge} of this.devices.values()) {
+            if (!bridge.identity) continue;
+            const failed = !!bridge.failed;
+            if (bridge.code && !bridge.paired) {
+                if (bridge.expires > now) invite = {id,name,failed,expires:bridge.expires,
+                    confirm:bridge.confirm,code:bridge.confirm ? null : bridge.code,
+                    qr:bridge.confirm ? null : bridge.qr};
+                continue;
+            }
+            phones.push({id,name,failed,paired:!!bridge.paired,subscribed:!!bridge.subscription,
+                pushIssue:!!bridge.pushIssue});
+        }
+        phones.sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true}));
+        return { phones, invite, live:!!snapshot(this.farm,now,null),
+            paired:phones.some(p=>p.paired), subscribed:phones.some(p=>p.subscribed) };
+    }
+    async action(action, body={}) {
+        if (action==='status') return this.status();
+        if (this.editing) throw conflict();
+        this.editing = true;
+        let bridge;
+        try {
+            if (action==='open') {
+                if (this.status().invite) throw conflict();
+                const used = new Set([...this.devices.values()].map(d=>d.number));
+                let number = 1;
+                while (used.has(number)) number++;
+                const device = this.device(number);
+                bridge = device.bridge;
+                await bridge.open();
+                this.devices.set(device.id,device);
+                bridge.qr = await tools.qr(site+'/#pair='+bridge.code,{type:'svg',margin:3});
+            } else {
+                bridge = this.devices.get(body?.id)?.bridge;
+                if (!bridge?.identity) throw conflict();
+                bridge.editing = true;
+                if (action==='approve') {
+                    if (!bridge.confirm || bridge.confirm!==body.confirm || Date.now()>=bridge.expires) throw conflict();
+                    await bridge.approve(body.confirm);
+                } else if (action==='close') {
+                    await bridge.close();
+                    this.devices.delete(body.id);
+                } else if (action==='test') {
+                    if (!bridge.paired || !bridge.subscription) throw conflict();
+                    await bridge.deliver(bridge.identity.keys,bridge.subscription,[{
+                        id:'test',title:'SmartFarm test',text:'Notifications are working on this phone.'
+                    }]);
+                    bridge.pushIssue=false;
+                } else throw conflict();
+            }
+            return this.status();
+        } finally {
+            this.editing = false;
+            if (bridge) bridge.editing = false;
+        }
+    }
+}
+
 export async function mountMobile(app, farm, directory, origin) {
-    const bridge = new PhoneBridge(farm, join(directory, 'phone.local.json'));
-    await bridge.load();
+    const hub = new PhoneHub(farm,directory);
+    await hub.load();
     const page = await readFile(new URL('./mobile.html',import.meta.url),'utf8');
     app.get('/farm/phone', (_, res) => res.set({
         'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer',
@@ -276,39 +391,20 @@ export async function mountMobile(app, farm, directory, origin) {
         if (req.headers.origin !== origin) return res.sendStatus(403);
         const action = req.params.action;
         if (!['open','close','status','approve','test'].includes(action)) return res.sendStatus(404);
-        if (bridge.editing) return res.sendStatus(409);
-        const changing=['open','close','approve'].includes(action);
-        if (changing) bridge.editing = true;
         try {
-            if (action === 'open') {
-                if (bridge.paired) return res.sendStatus(409);
-                await bridge.open();
+            let json='';
+            for await (const chunk of req) {
+                json+=chunk;
+                if (json.length>256) return res.sendStatus(400);
             }
-            if (action === 'approve') {
-                let json='';
-                for await (const chunk of req) {
-                    json+=chunk;
-                    if (json.length>128) return res.sendStatus(400);
-                }
-                await bridge.approve(JSON.parse(json).confirm);
-            }
-            if (action==='test') {
-                if (!bridge.paired || !bridge.subscription) return res.sendStatus(409);
-                await bridge.deliver(bridge.identity.keys,bridge.subscription,[{
-                    id:'test',title:'SmartFarm test',text:'Notifications are working on this phone.'
-                }]);
-                bridge.pushIssue=false;
-            }
-            if (action === 'close') await bridge.close();
-            const confirm = bridge.expires>Date.now() ? bridge.confirm : null;
-            const code = bridge.expires>Date.now() && !confirm ? bridge.code : null;
-            const qr = code ? await tools.qr(site+'/#pair='+code,{type:'svg',margin:3}) : null;
-            res.json({ code, qr, confirm, expires:bridge.expires, paired:!!bridge.paired, failed:!!bridge.failed,
-                subscribed:!!bridge.subscription, pushIssue:!!bridge.pushIssue,
-                live:!!snapshot(farm,Date.now(),null) });
-        } catch { res.status(502).json({error:'Could not reach SmartFarm Pocket. Check your connection and try again.'}); }
-        finally { if(changing) {bridge.editing = false;bridge.wake();} }
+            res.json(await hub.action(action,JSON.parse(json || '{}')));
+            if (action==='open' || action==='approve') void hub.tick().catch(()=>{});
+        } catch (e) {
+            if (e.status===409) return res.sendStatus(409);
+            if (e instanceof SyntaxError) return res.sendStatus(400);
+            res.status(502).json({error:'Could not reach SmartFarm Pocket. Check your connection and try again.'});
+        }
     });
-    setInterval(() => { void bridge.tick().catch(()=>{}); }, 1400).unref();
-    return bridge;
+    setInterval(() => { void hub.tick().catch(()=>{}); }, 1400).unref();
+    return hub;
 }

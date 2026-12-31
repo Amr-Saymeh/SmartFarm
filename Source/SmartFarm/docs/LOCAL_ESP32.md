@@ -10,6 +10,6 @@ In the extracted **Simulation** directory, run `Start-SmartFarm.bat` and enter t
 
 1. In a working copy of **Source**, build the gateway and phone libraries as described in the [source index](../../README.md). Install [the controller dependencies](../firmware/README.md) and make sure the native controller builds with the Windows C++ toolchain.
 2. From **Source** in PowerShell 7, run `.\SmartFarm\firmware\Build-Native.ps1` and `.\SmartFarm\firmware\Build-Esp32.ps1 -Mode Serial -Controller field-east`. Use the 4 MB merged image generated under `SmartFarm/firmware/build/wokwi-serial/field-east/build`.
-3. Run `.\Start-SmartFarm.bat --services-only` to provision local tools and accounts. The launcher looks for [Espressif QEMU](https://github.com/espressif/qemu/releases/tag/esp-develop-9.2.2-20261109) under `Saved/SmartFarm/Tools/Qemu202611/qemu/bin`. Start the game separately, using the same local services. Stop with `.\Stop-SmartFarm.bat`.
+3. Run `.\SmartFarm\scripts\Bootstrap-FarmPortable.ps1 -ServicesOnly` to provision local tools and accounts. The launcher looks for [Espressif QEMU](https://github.com/espressif/qemu/releases/tag/esp-develop-9.2.2-20261109) under `Saved/SmartFarm/Tools/Qemu202611/qemu/bin`. Start the game separately, using the same local services. Stop with `.\SmartFarm\scripts\Bootstrap-FarmPortable.ps1 -Stop`.
 
 The local serial route needs no Wokwi token or cloud pairing.

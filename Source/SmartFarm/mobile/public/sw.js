@@ -1,4 +1,4 @@
-const cacheName = 'smartfarm-pocket-2'
+const cacheName = 'smartfarm-pocket-3'
 const shell = ['/', '/style.css', '/app.js', '/logo.svg', '/icons.svg', '/manifest.webmanifest',
   '/icon-180.png','/icon-192.png','/icon-512.png']
 self.addEventListener('install', event => event.waitUntil(

@@ -78,8 +78,10 @@ function Find-RunningFarm([uint16]$Port) {
     if (@('field-east', 'field-west', 'greenhouse', 'greenhouse-nursery' | Where-Object { $_ -notin $controllers }).Count) { return }
     [pscustomobject]@{
         Project = $otherProject
+        Runtime = $otherRuntime
         HasMonitor = [bool](Read-FarmProcess 'public-view' $otherRuntime)
-        Compatible = 'field-barn' -in $controllers -and (Test-FarmTopicLayout $otherRuntime)
+        Compatible = 'field-barn' -in $controllers -and (Test-FarmTopicLayout $otherRuntime) -and
+            (Read-FarmProcess 'broker' $otherRuntime) -and (Read-FarmProcess 'controllers' $otherRuntime)
     }
 }
 
@@ -197,16 +199,17 @@ if (!$ownReady) {
     try { $listeners = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners() }
     catch { $listeners = $null }
 }
-$sharedFarm = if (!$FarmPortableBuild -and !$ownReady -and !(Read-FarmProcess 'gateway') -and (Test-LocalPortBusy $gatewayPort)) {
+# A packaged copy can share a verified farm, but only its owner may stop it.
+$sharedFarm = if (!$ownReady -and !(Read-FarmProcess 'gateway') -and (Test-LocalPortBusy $gatewayPort)) {
     Find-RunningFarm $gatewayPort
 }
 if ($ownReady) {
     Write-LaunchStage 'Reusing the running local broker, Node-RED, controllers, ESP32, and farm monitor.'
 } elseif ($sharedFarm) {
     if (!$sharedFarm.Compatible) {
-        throw "The SmartFarm services in $($sharedFarm.Project) are from an older build. Run Stop-SmartFarm.bat in that folder, then open this one again."
+        throw "The SmartFarm services in $($sharedFarm.Project) are incomplete or incompatible. Stop them in that folder, then retry."
     }
-    Write-LaunchStage "Using the existing SmartFarm services in $($sharedFarm.Project)."
+    Write-LaunchStage "Reusing SmartFarm services in $($sharedFarm.Project). Stop them from that folder."
 } else {
     foreach ($service in @(@{ Name = 'gateway'; Port = $gatewayPort }, @{ Name = 'broker'; Port = $brokerPort },
             @{ Name = 'public-view'; Port = 18881 }, @{ Name = 'esp32-qemu'; Port = 18885 })) {
@@ -284,7 +287,7 @@ function Show-FarmLinks {
 function Complete-FarmLaunch {
     # The console may outlive the game. Allow another launch to reuse the services.
     $launchLock.Dispose()
-    $serviceRuntime = if ($sharedFarm) { Join-Path $sharedFarm.Project 'Saved\SmartFarm\Runtime' } else { $FarmRuntime }
+    $serviceRuntime = if ($sharedFarm) { $sharedFarm.Runtime } else { $FarmRuntime }
     Show-FarmLinks
     if (!$Watch -or [Console]::IsInputRedirected) { return }
 
@@ -332,7 +335,8 @@ if ($ServicesOnly) {
     Complete-FarmLaunch
     return
 }
-if (Read-FarmProcess 'portable-game') {
+if ((Read-FarmProcess 'portable-game') -or
+    ($sharedFarm -and (Read-FarmProcess 'portable-game' $sharedFarm.Runtime))) {
     Write-LaunchStage 'SmartFarm is already open.'
     Complete-FarmLaunch
     return

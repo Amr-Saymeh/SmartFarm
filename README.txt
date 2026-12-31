@@ -4,7 +4,7 @@ Internet of Things group project
 Amr Saymeh 12323561   Ashour Jarrar 12324069   Kareem Halaweh 12327129
 
 Download SmartFarm from GitHub Releases
-https://github.com/Amr-Saymeh/SmartFarm/releases/tag/game-v1
+https://github.com/Amr-Saymeh/SmartFarm/releases/latest
 Under Assets, choose Source code (zip). Extract the whole ZIP, then run
 Simulation\Start-SmartFarm.bat on Windows. The launcher downloads the two
 game files once. If you have the full course ZIP, both are already included.
@@ -29,7 +29,8 @@ Run on Windows 10 or 11 (x64)
    Allow about 605 MB for the first game download from GitHub.
 3. Choose Enter farm. Click a field to focus on it.
 4. Open the dashboard on the same PC and select the same field.
-5. To stop, exit the game and run Simulation\Stop-SmartFarm.bat.
+5. Exit the game and run Simulation\Stop-SmartFarm.bat. If the console
+   lists another copy as the service owner, run its stop file there.
 
 Dashboard          http://127.0.0.1:18880/farm-dashboard/
 Node-RED editor    http://127.0.0.1:18880/farm-editor/
@@ -43,7 +44,9 @@ Set soil moisture to 25%, then 37%, then 45%. Watch watering start,
 continue and stop. Try 25% again with the tank at 6% to see the pump
 protection. The local dashboard shows the reason for each decision.
 
-For Linux, services-only startup and phone pairing, see Simulation\START HERE.txt.
+To connect more phones, choose Pair another phone on the PC. Each phone
+needs a new PIN and approval. Disconnect each device separately.
+For Linux and services-only startup, see Simulation\START HERE.txt.
 To edit the flows or firmware, see Source\README.md. The Evidence folder
 includes screenshots, test results and the readings saved to ThingSpeak.
 Anyone can view the public charts. Uploading requires authorized keys
