@@ -1,0 +1,25 @@
+Probe fault replay | East field
+
+Extract the full submission. On Windows, run Run fault demo.bat.
+This test uses its own local Node-RED gateway, Mosquitto broker and native
+controller. The game can stay closed. No cloud uploads or phone commands occur.
+
+Wait for all ten checks to pass. Open the dashboard address printed in this
+test window. Its port is assigned for this run. Select East field and watch
+Sensor checks. The same 36-second sequence repeats five times.
+
+Seconds    Soil A / B    What to watch
+ 0–6        26 / 28      The 27% mean starts irrigation.
+ 6–12       36 / 38      The mean is 37%. Water stays on until 42%.
+12–18       56 / 38      A plausible bias raises the mean to 47%.
+                         Water stops early. Neither input is flagged yet.
+18–30      120 / 38      Raw mean 79%. Only the valid 38% reaches control.
+                         Watch Suspect, then Confirmed. The Before row
+                         preserves the earlier 56% and its effect on the mean.
+30–36       36 / 38      Recovered. Both means read 37%. Water stays off
+                         until the next dry reading at or below 32%.
+
+The test supplies controlled probe values and simulated flow feedback.
+The controller makes each decision. The temporary services stop at the end.
+Results.json records the initial ten scored checks. See report pages 6–7.
+For the separate ESP32 firmware test, see Evidence/QEMU.txt.

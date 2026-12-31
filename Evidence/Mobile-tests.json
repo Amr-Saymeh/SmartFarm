@@ -1,0 +1,298 @@
+{
+  "binary": "67583b20a66e26ce0fc1496719eb8463f68344b8d56adcd7fab2b495bd1bca87",
+  "steps": [
+    {
+      "action": "actuator",
+      "target": "irrigation",
+      "mode": "run",
+      "probe": "field-east-sprinkler-01",
+      "ack": "Manual run set for 10 seconds.",
+      "modeObserved": "run",
+      "on": true,
+      "spraying": [
+        "field-east-sprinkler-01"
+      ],
+      "flow": 3.6666666666666665,
+      "cropObserved": "none",
+      "potassium": 87.10000000000001
+    },
+    {
+      "action": "actuator",
+      "target": "irrigation",
+      "mode": "auto",
+      "probe": "field-east-sprinkler-01",
+      "ack": "Automatic control restored.",
+      "modeObserved": "auto",
+      "on": false,
+      "spraying": [],
+      "flow": 0,
+      "cropObserved": "none",
+      "potassium": 87.10000000000001
+    },
+    {
+      "action": "plant",
+      "probe": "field-east-probe-01",
+      "crop": "lettuce",
+      "ack": "Planted 1 bed.",
+      "modeObserved": "auto",
+      "on": false,
+      "spraying": [],
+      "flow": 0,
+      "cropObserved": "lettuce",
+      "potassium": 87
+    },
+    {
+      "action": "fertilize",
+      "probe": "field-east-probe-01",
+      "ack": "Fertilized 1 bed.",
+      "modeObserved": "auto",
+      "on": false,
+      "spraying": [],
+      "flow": 0,
+      "cropObserved": "lettuce",
+      "potassium": 116.7
+    },
+    {
+      "action": "actuator",
+      "target": "irrigation",
+      "mode": "run",
+      "probe": "all-areas",
+      "ack": "Sprinklers running for 10 seconds. 5 areas updated, 0 skipped.",
+      "modeObserved": "auto",
+      "on": true,
+      "spraying": [
+        "field-east-sprinkler-01",
+        "field-east-sprinkler-02",
+        "field-east-sprinkler-03",
+        "field-east-sprinkler-04",
+        "field-east-sprinkler-05",
+        "field-east-sprinkler-06"
+      ],
+      "flow": 22,
+      "cropObserved": "lettuce",
+      "potassium": 116.30000000000001
+    },
+    {
+      "action": "actuator",
+      "target": "irrigation",
+      "mode": "auto",
+      "probe": "all-areas",
+      "ack": "Sprinklers on auto. 5 areas updated, 0 skipped.",
+      "modeObserved": "auto",
+      "on": false,
+      "spraying": [],
+      "flow": 0,
+      "cropObserved": "lettuce",
+      "potassium": 116
+    }
+  ],
+  "game": {
+    "field-east": {
+      "sequence": 2,
+      "active": false,
+      "observed": [
+        1,
+        2
+      ]
+    },
+    "field-west": {
+      "sequence": 1,
+      "active": false,
+      "observed": [
+        1
+      ]
+    },
+    "greenhouse": {
+      "sequence": 1,
+      "active": false,
+      "observed": [
+        1
+      ]
+    },
+    "greenhouse-nursery": {
+      "sequence": 0,
+      "active": false,
+      "observed": []
+    },
+    "field-barn": {
+      "sequence": 0,
+      "active": false,
+      "observed": []
+    }
+  },
+  "phone": {
+    "events": [
+      {
+        "id": "field-east:fire:1",
+        "controller": "field-east",
+        "active": false,
+        "at": 1798725995825
+      },
+      {
+        "id": "field-west:fire:1",
+        "controller": "field-west",
+        "active": false,
+        "at": 1798725998828
+      },
+      {
+        "id": "greenhouse:fire:1",
+        "controller": "greenhouse",
+        "active": false,
+        "at": 1798726002860
+      },
+      {
+        "id": "field-east:fire:2",
+        "controller": "field-east",
+        "active": false,
+        "at": 1798726002845
+      }
+    ],
+    "active": [
+      "field-east:fire:1",
+      "field-west:fire:1",
+      "field-east:fire:2",
+      "greenhouse:fire:1"
+    ],
+    "pairing": "4 digits, pending commands blocked, comparison matched, desktop approved",
+    "names": [
+      "East field",
+      "West field",
+      "Barn field",
+      "Main house",
+      "Nursery"
+    ],
+    "wholeFarm": {
+      "run": [
+        {
+          "name": "East field",
+          "mode": "run",
+          "active": 6,
+          "total": 6
+        },
+        {
+          "name": "West field",
+          "mode": "run",
+          "active": 4,
+          "total": 4
+        },
+        {
+          "name": "Barn field",
+          "mode": "run",
+          "active": 8,
+          "total": 8
+        },
+        {
+          "name": "Main house",
+          "mode": "run",
+          "active": 2,
+          "total": 2
+        },
+        {
+          "name": "Nursery",
+          "mode": "run",
+          "active": 2,
+          "total": 2
+        }
+      ],
+      "auto": [
+        {
+          "name": "East field",
+          "mode": "auto",
+          "active": 0,
+          "total": 6
+        },
+        {
+          "name": "West field",
+          "mode": "auto",
+          "active": 0,
+          "total": 4
+        },
+        {
+          "name": "Barn field",
+          "mode": "auto",
+          "active": 0,
+          "total": 8
+        },
+        {
+          "name": "Main house",
+          "mode": "auto",
+          "active": 0,
+          "total": 2
+        },
+        {
+          "name": "Nursery",
+          "mode": "auto",
+          "active": 0,
+          "total": 2
+        }
+      ]
+    },
+    "revoked": true
+  },
+  "synthetic": {
+    "instantEventRecorded": true,
+    "active": false,
+    "temperatureC": 31.103535183110093,
+    "sequence": 3
+  },
+  "cleanup": {
+    "portsReleased": true,
+    "credentialsGone": true,
+    "runningChildren": 0
+  },
+  "mqtt": [
+    {
+      "topic": "farm/east-field/mobile/request",
+      "action": "actuator",
+      "mode": "run"
+    },
+    {
+      "topic": "farm/east-field/mobile/result",
+      "ok": true
+    },
+    {
+      "topic": "farm/east-field/mobile/request",
+      "action": "actuator",
+      "mode": "auto"
+    },
+    {
+      "topic": "farm/east-field/mobile/result",
+      "ok": true
+    },
+    {
+      "topic": "farm/east-field/mobile/request",
+      "action": "plant"
+    },
+    {
+      "topic": "farm/east-field/mobile/result",
+      "ok": true
+    },
+    {
+      "topic": "farm/east-field/mobile/request",
+      "action": "fertilize"
+    },
+    {
+      "topic": "farm/east-field/mobile/result",
+      "ok": true
+    },
+    {
+      "topic": "farm/east-field/mobile/request",
+      "action": "actuator",
+      "mode": "run"
+    },
+    {
+      "topic": "farm/east-field/mobile/result",
+      "ok": true
+    },
+    {
+      "topic": "farm/east-field/mobile/request",
+      "action": "actuator",
+      "mode": "auto"
+    },
+    {
+      "topic": "farm/east-field/mobile/result",
+      "ok": true
+    }
+  ],
+  "scope": "Dec 31, 2026. Live relay and a disposable phone API session with Unreal using local native controllers. No physical push delivery test. The final instant-event check uses synthetic input. MQTT request IDs omitted."
+}

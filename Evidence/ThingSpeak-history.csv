@@ -1,0 +1,6 @@
+entry_id,timestamp_utc,controller,soil_pct,temperature_c,humidity_pct,light_pct,rain_mm_h,reservoir_pct,flow_l_min,nitrogen_mg_kg,phosphorus_mg_kg,potassium_mg_kg,decision
+446,2026-12-31T19:52:30Z,field-east,45.483,21.951,,,0,82,0,59.2,31.2,85.8,idle
+447,2026-12-31T19:52:46Z,field-west,45.405,30.88,,,0,88,0,56.9,32.7,82.4,idle
+448,2026-12-31T19:53:02Z,field-barn,42.741,31.468,,,0,86,0,60.1,30.6,87.2,idle
+449,2026-12-31T19:53:18Z,greenhouse,42.465,32.753,44.339,76.441,,86,0,57.6,32.3,83.4,greenhouse_ventilation
+450,2026-12-31T19:53:34Z,greenhouse-nursery,54.462,31.783,45.776,71.44,,94,0,59.8,30.8,86.7,greenhouse_ventilation

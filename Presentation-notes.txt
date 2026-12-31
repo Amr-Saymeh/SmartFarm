@@ -1,0 +1,54 @@
+SmartFarm
+12-minute group presentation, including 7 minutes of live demonstration
+
+Before class
+Open the project in a writable folder. On Windows, run Simulation/Start-SmartFarm.bat and keep the console open. Choose Enter farm. At 1x speed, select East field, Clear weather, 24 °C, an 80% reservoir and 45% soil moisture. Use Auto actuators and healthy equipment. Check the controller is online. Leave one West field bed empty for planting.
+
+Have these pages ready in the browser.
+Node-RED dashboard   http://127.0.0.1:18880/farm-dashboard/
+Node-RED editor      http://127.0.0.1:18880/farm-editor/
+East field history   http://127.0.0.1:18880/farm/v1/history?controller=field-east&limit=60
+Wokwi circuit        https://wokwi.com/projects/482788826730855425
+ThingSpeak channel   https://thingspeak.mathworks.com/channels/3611600
+
+1   Amr   0:00–0:35   The problem
+A timer can water a wet field while another area dries out. SmartFarm uses readings from each of three fields and two greenhouses to decide where to water. The simulation lets us test a dry tank or a bad probe without risking real crops.
+
+2   Kareem   0:35–1:30   One round trip
+Follow an East field reading. Unreal sends a sample to Node-RED over HTTP. Mosquitto carries it to the controller over MQTT. The decision comes back through the broker. Unreal reads it from Node-RED and reports the resulting flow. The dashboard shows these samples and the gateway saves a history. Node-RED sends one area to ThingSpeak over HTTPS every 16 seconds. The status includes the field name and its three NPK averages. We read all five areas back from the public channel and compared them with the original uploads.
+
+3   Ashour   1:30–2:30   Wokwi
+Open the linked board and press Play. Turn the N, P and K dials on the left and show the change in the Serial Monitor. With a healthy tank and no rain, turn both soil dials down to roughly 20%. Point to the blue water LED. Raise both above 42% to switch it off. The DHT22 supplies temperature and humidity. The standalone sketch and the Unreal demo can use different thresholds. Unreal supplies a 32% start point.
+
+The Windows demo runs East field firmware locally in the QEMU ESP32 emulator. A serial relay connects it to Mosquitto. Other areas use the same decision logic in native C++. Close the browser circuit and switch to Unreal. If internet is unavailable, explain the circuit from slide 3.
+
+4   Everyone   2:30–9:30   Live demonstration
+
+2:30–4:00   Amr   Start and stop watering
+Select East field. Show the moisture and zero flow at 45%. Lower moisture to 25%. Wait for a fresh sample, point out the water jets and read the flow. Raise moisture to 37% while watering. It should keep running. Raise it to 45% and confirm it stops.
+
+4:00–5:00   Ashour   Protect the pump
+Set the reservoir to 6% and soil to 25%. Show the warning. Soil is dry, but the controller blocks the pump below 12%. Restore the tank to 80%. Confirm watering resumes and finish at 45% moisture.
+
+5:00–6:30   Ashour and Kareem   Check a faulty probe
+Select a healthy East field soil probe in Unreal. Click “Simulate faulty reading” and move “Faulty value sent to ESP32” to 120%. Keep the game running. Show the raw and accepted means on the East field dashboard. The dashboard excludes that reading immediately. The event log shows “Suspect” on the first sample and “Confirmed” on the next consecutive faulty sample. Click “Reset to normal” in Unreal. Check for “Recovered” after the next healthy sample.
+
+6:30–8:30   Amr   Grow and harvest corn
+Choose West field and an empty bed. Keep soil moist, use daylight and check the bed has nutrients. Read its nitrogen, phosphorus and potassium values before planting corn. While it grows, point out the probe and nearby sprinkler. Compare the readings at maturity, harvest and watch nutrients partially recover. After harvesting, fertilize the same bed and compare its readings. If growth stalls, check soil moisture and stress indicators. These figures model nutrient uptake in a fast simulation.
+
+8:30–9:30   Kareem   Read the evidence
+On the Node-RED dashboard, compare the East field moisture and flow graphs. Switch to West field to show nutrient readings. Refresh East field history. Open the public ThingSpeak charts and compare the time and flow rate. The verified CSV is available offline. Return to the slides.
+
+5   Ashour and Kareem   9:30–10:30   Results
+We lowered soil moisture to 19.5% and watering started. At 45% it stopped. With the tank at 6%, the pump stayed off even when the soil was dry.
+
+6   Everyone   10:30–12:00   Responsibilities and questions
+Amr explains the Unreal simulation, its HTTP connection and SmartFarm Pocket. The paired phone sends requests via a Cloudflare relay and Unreal confirms the result. Ashour covers the ESP32 circuit, MQTT and fault tests. Kareem covers the Node-RED flows, dashboard, ThingSpeak and platform validation. Invite questions.
+
+Likely questions
+Why did watering continue at 37%? Separate start and stop thresholds prevent rapid switching near one cutoff. At 24 °C, start at 32% or less and stop at 42% or more.
+How does a wildcard work? The + in farm/east-field/+/temp matches one level, so the subscription receives every East field probe’s temperature.
+What if a probe fails? A single valid reading can support watering with a warning. A disagreement above 22 percentage points blocks routine watering.
+What if the network fails? The gateway rejects stale decisions. The local control loop works without internet access. Cloud uploads and phone access need a connection.
+
+If the PC cannot run the game, show the recorded crop sequence and controller results from Evidence and identify them as recorded examples. After questions, return manual overrides to Auto, exit Unreal and press S in the launcher.

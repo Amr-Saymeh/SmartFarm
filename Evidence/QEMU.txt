@@ -1,0 +1,26 @@
+East field   |   ESP32 firmware check   |   31 December 2026 (UTC)
+
+The bundled ESP32 image booted under Espressif QEMU and reported on UART.
+An isolated Node-RED instance accepted controlled HTTP readings. Its local
+Mosquitto broker carried each sample and the matching firmware decision.
+The gateway returned source esp32-qemu-serial and status online for all four.
+No native controller, Unreal physics, Wokwi CI or cloud service took part.
+
+Moisture starts irrigation at or below 32% and stops it at 42% or above.
+Temperature 24 C, reservoir 80%, rain 0 mm/h, pump and valves available.
+
+UTC time       Seq   A %   B %   Expected   Observed   Firmware reason
+15:43:07.023    1     55    54      OFF        OFF     idle
+15:43:07.706    2     19    20      ON         ON      dry_soil
+15:43:08.389    3     36    38      ON         ON      watering_until_target
+15:43:09.073    4     44    46      OFF        OFF     soil_target_reached
+
+HTTP input       POST /farm/v1/samples
+MQTT input       farm/east-field/sample
+MQTT reply       farm/east-field/qemu/decision
+HTTP readback    GET /farm/v1/state
+Flash image      Services/firmware/portable/field-east-flash.bin
+SHA-256          f623d5385a9e467b3b38a0f4e24e594d68ab6995711adfa2d3c20d089cc699aa
+
+All four MQTT results matched their sequence numbers and the HTTP readback.
+The third row demonstrates why irrigation continues between the thresholds.

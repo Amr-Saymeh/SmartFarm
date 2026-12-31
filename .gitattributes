@@ -1,0 +1,4 @@
+* -text
+Simulation/Services/gateway/node_modules/** linguist-vendored
+Simulation/Services/portable/** linguist-vendored
+Simulation/Game/** linguist-vendored

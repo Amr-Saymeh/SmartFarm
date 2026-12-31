@@ -1,0 +1,37 @@
+Unreal Engine verification | 31 December 2026
+Packaged Win64 build, isolated local Node-RED and Mosquitto, native C++ controllers.
+No private channel, ESP32 emulation or phone connection in these two runs.
+
+Run with -SmartFarmVerify -SmartFarmCropCheck
+[2026.12.31-15.38.19:200][521]LogSmartFarmVerification: Display: SMART_FARM_VERIFY PASS soil probes, crop selection, NPK uptake, feeding, drought, pause, harvest, greenhouse and reset
+
+Run with -SmartFarmVerify
+[2026.12.31-15.38.27:851][  1]LogSmartFarmVerification: Display: SMART_FARM_VERIFY BEGIN
+[2026.12.31-15.38.28:682][ 31]LogSmartFarmVerification: Display: SMART_FARM_VERIFY five fresh controller commands and one selected Barn sprinkler verified
+[2026.12.31-15.38.29:762][ 61]LogSmartFarmVerification: Display: SMART_FARM_VERIFY barn field irrigation on, flow-lpm=22.00
+[2026.12.31-15.38.30:696][ 87]LogSmartFarmVerification: Display: SMART_FARM_VERIFY barn field irrigation off, flow-lpm=0
+[2026.12.31-15.38.31:725][123]LogSmartFarmVerification: Display: SMART_FARM_VERIFY dry field east-water=observed-on west-water=off cascade=active soil=20.29 observed-flow-lpm=22.00 litres-used=2.25
+[2026.12.31-15.38.32:867][164]LogSmartFarmVerification: Display: SMART_FARM_VERIFY wet field east-water=off flow-lpm=0 soil=79.39
+[2026.12.31-15.38.33:895][199]LogSmartFarmVerification: Display: SMART_FARM_VERIFY fire east-water=on west-water=off cascade=active near-temp=79.18 far-temp=30.63 area-temp=38.96 flow-lpm=7.33 decision=fire_emergency_sprinklers
+[2026.12.31-15.38.35:885][261]LogSmartFarmVerification: Display: SMART_FARM_VERIFY clear weather east fire extinguished with sprinkler water
+[2026.12.31-15.38.38:970][370]LogSmartFarmVerification: Display: SMART_FARM_VERIFY clear night west fire extinguished with sprinkler water, used-litres=0.51 flow returned to zero
+[2026.12.31-15.38.39:999][405]LogSmartFarmVerification: Display: SMART_FARM_VERIFY redundancy soil-a=disconnected soil-b=available east-water=on decision=dry_soil
+[2026.12.31-15.38.42:998][500]LogSmartFarmVerification: Display: SMART_FARM_VERIFY rain=8.90 east-fire=0 sprinkler=off main-house-rain=0 nursery-fire=0
+[2026.12.31-15.38.45:513][587]LogSmartFarmVerification: Display: SMART_FARM_VERIFY clock paused at=2395 and wrapped to=27.00 at 4x, UDS synchronized
+[2026.12.31-15.38.46:884][635]LogSmartFarmVerification: Display: SMART_FARM_VERIFY sidebar focus moved 6118 cm through the original farm camera
+[2026.12.31-15.38.48:378][681]LogSmartFarmVerification: Display: SMART_FARM_VERIFY close camera applied reveal glazing to both greenhouse shells
+[2026.12.31-15.38.51:381][754]LogSmartFarmVerification: Display: SMART_FARM_VERIFY PASS controller outputs, spatial sensors, storm relief, UDS clock, greenhouse glazing and Cascade verified
+
+Unreal binary SHA-256   67583b20a66e26ce0fc1496719eb8463f68344b8d56adcd7fab2b495bd1bca87
+
+Observed local broker traffic over the two runs
+farm/barn-field/decision   67
+farm/barn-field/sample   67
+farm/east-field/decision   69
+farm/east-field/sample   69
+farm/main-house/decision   69
+farm/main-house/sample   69
+farm/nursery/decision   69
+farm/nursery/sample   69
+farm/west-field/decision   69
+farm/west-field/sample   69

@@ -1,0 +1,191 @@
+{
+  "scope": "Injected East field readings, HTTP to Node-RED, authenticated Mosquitto, native C++ controller. No Unreal physics or external cloud in this test.",
+  "thresholds": {
+    "soilOn": 32,
+    "soilOff": 42,
+    "heatOn": 30,
+    "humidityOn": 78,
+    "fireTempOn": 55,
+    "tankMin": 12
+  },
+  "checks": [
+    {
+      "seq": 1,
+      "test": "Normal",
+      "soilA": 55,
+      "soilB": 54,
+      "tankPct": 80,
+      "pump": true,
+      "rainMmH": 0,
+      "expected": false,
+      "observed": false,
+      "reason": "idle",
+      "warnings": [],
+      "source": "native-esp32-core",
+      "loggedUtc": "2026-12-31T19:28:37.422Z"
+    },
+    {
+      "seq": 2,
+      "test": "Dry",
+      "soilA": 19,
+      "soilB": 20,
+      "tankPct": 80,
+      "pump": true,
+      "rainMmH": 0,
+      "expected": true,
+      "observed": true,
+      "reason": "dry_soil",
+      "warnings": [],
+      "source": "native-esp32-core",
+      "loggedUtc": "2026-12-31T19:28:37.675Z"
+    },
+    {
+      "seq": 3,
+      "test": "Between limits",
+      "soilA": 36,
+      "soilB": 38,
+      "tankPct": 80,
+      "pump": true,
+      "rainMmH": 0,
+      "expected": true,
+      "observed": true,
+      "reason": "watering_until_target",
+      "warnings": [],
+      "source": "native-esp32-core",
+      "loggedUtc": "2026-12-31T19:28:39.784Z"
+    },
+    {
+      "seq": 4,
+      "test": "Wet again",
+      "soilA": 44,
+      "soilB": 46,
+      "tankPct": 80,
+      "pump": true,
+      "rainMmH": 0,
+      "expected": false,
+      "observed": false,
+      "reason": "soil_target_reached",
+      "warnings": [],
+      "source": "native-esp32-core",
+      "loggedUtc": "2026-12-31T19:28:41.879Z"
+    },
+    {
+      "seq": 5,
+      "test": "One missing",
+      "soilA": null,
+      "soilB": 19,
+      "tankPct": 80,
+      "pump": true,
+      "rainMmH": 0,
+      "expected": true,
+      "observed": true,
+      "reason": "dry_soil",
+      "warnings": [
+        "soil_probe_a_fault"
+      ],
+      "source": "native-esp32-core",
+      "loggedUtc": "2026-12-31T19:28:43.969Z"
+    },
+    {
+      "seq": 6,
+      "test": "Disagreement",
+      "soilA": 15,
+      "soilB": 70,
+      "tankPct": 80,
+      "pump": true,
+      "rainMmH": 0,
+      "expected": false,
+      "observed": false,
+      "reason": "soil_unverified",
+      "warnings": [
+        "soil_probe_disagreement"
+      ],
+      "source": "native-esp32-core",
+      "loggedUtc": "2026-12-31T19:28:46.059Z"
+    },
+    {
+      "seq": 7,
+      "test": "Low reservoir",
+      "soilA": 19,
+      "soilB": 20,
+      "tankPct": 6,
+      "pump": true,
+      "rainMmH": 0,
+      "expected": false,
+      "observed": false,
+      "reason": "water_lockout",
+      "warnings": [
+        "tank_low"
+      ],
+      "source": "native-esp32-core",
+      "loggedUtc": "2026-12-31T19:28:48.147Z"
+    },
+    {
+      "seq": 8,
+      "test": "Failed pump",
+      "soilA": 19,
+      "soilB": 20,
+      "tankPct": 80,
+      "pump": false,
+      "rainMmH": 0,
+      "expected": false,
+      "observed": false,
+      "reason": "equipment_lockout",
+      "warnings": [
+        "irrigation_equipment_fault"
+      ],
+      "source": "native-esp32-core",
+      "loggedUtc": "2026-12-31T19:28:50.317Z"
+    },
+    {
+      "seq": 9,
+      "test": "Rain",
+      "soilA": 19,
+      "soilB": 20,
+      "tankPct": 80,
+      "pump": true,
+      "rainMmH": 4,
+      "expected": false,
+      "observed": false,
+      "reason": "rain_pause",
+      "warnings": [],
+      "source": "native-esp32-core",
+      "loggedUtc": "2026-12-31T19:28:52.410Z"
+    },
+    {
+      "seq": 10,
+      "test": "Recovered",
+      "soilA": 19,
+      "soilB": 20,
+      "tankPct": 80,
+      "pump": true,
+      "rainMmH": 0,
+      "expected": true,
+      "observed": true,
+      "reason": "dry_soil",
+      "warnings": [],
+      "source": "native-esp32-core",
+      "loggedUtc": "2026-12-31T19:28:54.514Z"
+    }
+  ],
+  "history": {
+    "httpRows": 10,
+    "diskRows": 10,
+    "dashboardHttp": 200
+  },
+  "mqtt": {
+    "matchedSequences": 10,
+    "topics": [
+      "farm/east-field/sample",
+      "farm/east-field/decision",
+      "farm/east-field/1/temp",
+      "farm/east-field/2/temp"
+    ]
+  },
+  "extraWaitAfterLastHistoryRowMs": 5300,
+  "expectedAfterSilence": "No usable decision",
+  "afterSilence": {
+    "status": "stale",
+    "decision": null
+  }
+}

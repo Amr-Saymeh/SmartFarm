@@ -1,0 +1,67 @@
+{
+  "channelId": "3611600",
+  "verified": [
+    {
+      "entryId": 446,
+      "time": "2026-12-31T19:52:30Z",
+      "state": "field-east · idle · NPK mg/kg 59.2/31.2/85.8",
+      "value": {
+        "field1": 45.483090901593286,
+        "field2": 21.951168165810454,
+        "field5": 0,
+        "field7": 82,
+        "field8": 0
+      }
+    },
+    {
+      "entryId": 447,
+      "time": "2026-12-31T19:52:46Z",
+      "state": "field-west · idle · NPK mg/kg 56.9/32.7/82.4",
+      "value": {
+        "field1": 45.404717230933855,
+        "field2": 30.87982564938065,
+        "field5": 0,
+        "field7": 88,
+        "field8": 0
+      }
+    },
+    {
+      "entryId": 448,
+      "time": "2026-12-31T19:53:02Z",
+      "state": "field-barn · idle · NPK mg/kg 60.1/30.6/87.2",
+      "value": {
+        "field1": 42.7406421432844,
+        "field2": 31.467867211224014,
+        "field5": 0,
+        "field7": 86,
+        "field8": 0
+      }
+    },
+    {
+      "entryId": 449,
+      "time": "2026-12-31T19:53:18Z",
+      "state": "greenhouse · greenhouse_ventilation · NPK mg/kg 57.6/32.3/83.4",
+      "value": {
+        "field1": 42.46523048736584,
+        "field2": 32.753383467218015,
+        "field3": 44.3393933388861,
+        "field4": 76.44068389192786,
+        "field7": 86,
+        "field8": 0
+      }
+    },
+    {
+      "entryId": 450,
+      "time": "2026-12-31T19:53:34Z",
+      "state": "greenhouse-nursery · greenhouse_ventilation · NPK mg/kg 59.8/30.8/86.7",
+      "value": {
+        "field1": 54.46211043205878,
+        "field2": 31.783336527867476,
+        "field3": 45.776203403307264,
+        "field4": 71.43977850512803,
+        "field7": 94,
+        "field8": 0
+      }
+    }
+  ]
+}
