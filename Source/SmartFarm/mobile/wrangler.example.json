@@ -1,0 +1,12 @@
+{
+  "name": "your-smartfarm-pocket",
+  "pages_build_output_dir": "./public",
+  "compatibility_date": "2026-01-10",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "your-smartfarm-pairing",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+name: 'Farm greenhouse circuit'
+version: 1
+author: 'Smart Farm'
+steps:
+  - wait-serial: '"state":"standalone"'
+  - wait-serial: '"reason":"idle"'
+  - expect-pin:
+      part-id: esp
+      name: D25
+      value: 0
+  - set-control:
+      part-id: soilA
+      name: position
+      value: 0.18
+  - set-control:
+      part-id: soilB
+      name: position
+      value: 0.2
+  - wait-serial: '"reason":"dry_soil"'
+  - expect-pin:
+      part-id: esp
+      name: D25
+      value: 1
+  - set-control:
+      part-id: soilA
+      name: position
+      value: 0.5
+  - set-control:
+      part-id: soilB
+      name: position
+      value: 0.52
+  - wait-serial: '"reason":"soil_target_reached"'
+  - expect-pin:
+      part-id: esp
+      name: D25
+      value: 0
+  - set-control:
+      part-id: dht
+      name: temperature
+      value: 35
+  - wait-serial: '"reason":"greenhouse_ventilation"'
+  - expect-pin:
+      part-id: esp
+      name: D26
+      value: 1

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect Smart Farm services</title>
+<style>
+html { color-scheme: light; font: 1rem/1.5 system-ui, sans-serif; background: #f4f2e7; color: #233b30; }
+main { max-width: 34rem; margin: 9vh auto; padding: 2rem; }
+h1 { line-height: 1.1; margin: .5rem 0 1rem; } a { color: inherit; }
+details { margin: 1.1rem 0; }
+summary { font-weight: 650; cursor: pointer; }
+form { display: grid; gap: .85rem; margin-top: 1.6rem; }
+label { display: grid; gap: .25rem; font-weight: 550; }
+input, button { font: inherit; padding: .7rem .9rem; border: 1px solid #788a71; border-radius: .55rem; }
+input { background: #fffef8; }
+button { background: #244739; color: white; font-weight: 650; margin-top: .6rem; cursor: pointer; }
+button:disabled { opacity: .6; }
+output { display: block; min-height: 1.5rem; }
+</style>
+<main>
+  <h1>ThingSpeak connection</h1>
+  <p id="connection-status" aria-live="polite">Checking this copy’s connection…</p>
+  <a id="channel-link" hidden target="_blank" rel="noreferrer">Open the connected channel</a>
+  <p>Each zone’s average nitrogen, phosphorus and potassium appear in its status as NPK in mg/kg. Open the <a href="/farm-dashboard">farm dashboard</a> for individual plots.</p>
+  <details id="channel-settings" open>
+    <summary id="channel-summary">Link your existing channel</summary>
+    <p>To upload readings, use your channel ID and keys from the API Keys tab. Anyone can view the public charts without a key.</p>
+    <form id="setup" autocomplete="off">
+      <label>Channel ID<input name="channelId" inputmode="numeric" pattern="[0-9]{1,14}" required></label>
+      <label>Channel write key<input name="writeKey" type="password" pattern="[A-Za-z0-9]{16}" required></label>
+      <label>Channel read key<input name="readKey" type="password" pattern="[A-Za-z0-9]{16}" required></label>
+      <button type="submit">Save connection</button>
+      <output aria-live="polite"></output>
+    </form>
+    <p>The gateway stores these keys on this computer. Uploads begin when the farm sends measurements.</p>
+  </details>
+  <h2>Connect Wokwi CI</h2>
+  <p>Create a token in the <a href="https://wokwi.com/dashboard/ci" target="_blank" rel="noreferrer">Wokwi CI dashboard</a> for running the ESP32 firmware in the simulator.</p>
+  <form id="wokwi" autocomplete="off">
+    <label>Wokwi CI token<input name="wokwiToken" type="password" pattern="wok_[A-Za-z0-9_\-]{40}" required></label>
+    <button type="submit">Save Wokwi token</button>
+    <output aria-live="polite"></output>
+  </form>
+</main>
+<script>
+const connection = document.querySelector('#connection-status');
+const channelLink = document.querySelector('#channel-link');
+const channelSettings = document.querySelector('#channel-settings');
+const channelSummary = document.querySelector('#channel-summary');
+const uploadMessages = {
+    online: 'ThingSpeak accepted an upload.',
+    retrying: 'Uploads are being retried.',
+    'simulated-offline': 'Cloud uploads are paused by the simulation.',
+    pending: 'Waiting for the first accepted upload in this session.',
+};
+
+async function refreshConnection() {
+    try {
+        const response = await fetch('/farm/setup/status');
+        if (!response.ok) throw new Error('Status unavailable');
+        const { channelId, uploadStatus } = await response.json();
+        if (!channelId) {
+            connection.textContent = 'This copy has no ThingSpeak connection.';
+            return;
+        }
+        connection.textContent = 'Channel ' + channelId + ' is saved. ' + (uploadMessages[uploadStatus] ?? '');
+        channelLink.href = 'https://thingspeak.mathworks.com/channels/' + encodeURIComponent(channelId);
+        channelLink.hidden = false;
+        channelSettings.open = false;
+        channelSummary.textContent = 'Change the connection';
+    } catch {
+        connection.textContent = 'Could not check the ThingSpeak connection.';
+    }
+}
+void refreshConnection();
+
+for (const form of document.querySelectorAll('form')) {
+    const result = form.querySelector('output');
+    const button = form.querySelector('button');
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        button.disabled = true;
+        result.textContent = 'Saving settings…';
+        try {
+            const response = await fetch('/farm/setup', {
+                method: 'POST', headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(Object.fromEntries(new FormData(form))),
+            });
+            if (!response.ok) throw new Error('Setup failed');
+            form.reset();
+            result.textContent = form.id === 'wokwi' ? 'Token saved.' : 'Channel saved. Start or resume the farm to test a reading.';
+            if (form.id === 'setup') await refreshConnection();
+        } catch {
+            result.textContent = 'Could not save. Check the form and try again.';
+        } finally {
+            button.disabled = false;
+        }
+    });
+}
+</script>
+</html>

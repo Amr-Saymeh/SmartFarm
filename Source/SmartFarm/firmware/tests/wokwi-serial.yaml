@@ -1,0 +1,50 @@
+name: 'Farm ESP32 serial transport and safety'
+version: 1
+author: 'Smart Farm'
+steps:
+  - wait-serial: '"state":"waiting"'
+  - write-serial: |
+      {"v":1,"controller":"greenhouse","run":"ci","seq":1,"sensor":{"soilA":18,"soilB":20,"temperatureC":24,"humidityPct":62,"sunPct":75,"rainMmH":0,"tankPct":75,"flowLpm":0},"equipment":{"pump":true,"irrigation":true,"ventilation":true,"lighting":true}}
+  - wait-serial: '"reason":"dry_soil"'
+  - expect-pin:
+      part-id: esp
+      name: D25
+      value: 1
+  - write-serial: |
+      {"v":1,"controller":"greenhouse","run":"ci","seq":2,"sensor":{"soilA":48,"soilB":46,"temperatureC":34,"humidityPct":92,"sunPct":10,"rainMmH":0,"tankPct":74,"flowLpm":4},"equipment":{"pump":true,"irrigation":true,"ventilation":true,"lighting":true}}
+  - wait-serial: '"reason":"soil_target_reached"'
+  - expect-pin:
+      part-id: esp
+      name: D25
+      value: 0
+  - expect-pin:
+      part-id: esp
+      name: D26
+      value: 1
+  - expect-pin:
+      part-id: esp
+      name: D27
+      value: 1
+  - wait-serial: '"state":"stale"'
+  - expect-pin:
+      part-id: esp
+      name: D26
+      value: 0
+  - expect-pin:
+      part-id: esp
+      name: D27
+      value: 0
+  - write-serial: |
+      {"v":1,"controller":"greenhouse","run":"ci","seq":3,"sensor":{"soilA":53,"soilB":57,"temperatureC":56,"humidityPct":82,"sunPct":85,"rainMmH":0,"tankPct":74,"flowLpm":0},"equipment":{"pump":true,"irrigation":true,"ventilation":true,"lighting":true}}
+  - wait-serial: '"reason":"fire_emergency_sprinklers"'
+  - expect-pin:
+      part-id: esp
+      name: D25
+      value: 1
+  - write-serial: |
+      @disconnect
+  - wait-serial: '"state":"stale"'
+  - expect-pin:
+      part-id: esp
+      name: D25
+      value: 0

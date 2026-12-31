@@ -1,0 +1,9 @@
+#pragma once
+
+#define FARM_MODE 1
+#define FARM_CONTROLLER "greenhouse"
+#define FARM_MQTT_HOST "host.wokwi.internal"
+#define FARM_MQTT_PORT 18883
+// Supply the matching local Mosquitto account values in LocalProfile.h.
+#define FARM_MQTT_USERNAME ""
+#define FARM_MQTT_PASSWORD ""

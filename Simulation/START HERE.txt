@@ -1,0 +1,81 @@
+SmartFarm
+An IoT project by Amr Saymeh, Kareem Halaweh and Ashour Jarrar
+
+Wokwi ESP32    https://wokwi.com/projects/482788826730855425
+ThingSpeak     https://thingspeak.mathworks.com/channels/3611600
+
+Keep the folders together in a short, writable path such as C:\Farm.
+
+Windows 10 or 11 (x64)
+Double-click Start-SmartFarm.bat. Choose Enter farm for live readings.
+A GitHub copy downloads two missing game files once (about 605 MB).
+The full submission already includes them.
+Press W for Wokwi, T for ThingSpeak or L for all links.
+Press Q to leave services running.
+Press S when available or run Stop-SmartFarm.bat to stop this copy.
+For services only, run Start-SmartFarm.bat --services-only in Command Prompt.
+For a DirectX 12 startup error, try Start-SmartFarm.bat --dx11.
+Use the editor link below for this project. Running node-red.cmd by itself
+opens a separate workspace. Run node-red.cmd --install for a user shortcut.
+
+Linux (x86_64)
+Run bash Start-SmartFarm-Linux.sh in the extracted folder. Use Bash 5.1+,
+Node.js 22+, curl, flock and sha256sum. Setup offers to install missing
+Mosquitto tools on supported distributions. Leave the terminal open and
+launch Game/IOT_Project.exe separately with your Windows game runner.
+Press Ctrl+C in the terminal to stop the services.
+
+Try it in one minute
+1. Click a field, open Plant crops and choose lettuce. Scroll to zoom.
+2. In clear weather, set soil moisture to 25%, then 45%. Watch the water flow.
+3. Select the same field under Area on the dashboard. Check the N/P/K trend
+   and each bed. Harvest ready plants or use Fertilize to replenish soil.
+4. In the editor, open Farm Automation. Click the square beside Send a ping
+   and look for Hello SmartFarm! in Debug. Dashboard holds the probe averages
+   and the widgets for all three fields and both greenhouses.
+
+Check a faulty soil probe
+Select Simulate faulty reading in the game and set the value to 120%.
+In Sensor checks, compare the raw and accepted mean. Before gives the last
+reported value. Suspect marks the first fault, Confirmed the second.
+Click Reset to normal and look for Recovered.
+
+Phone app (optional)
+On this PC, open http://127.0.0.1:18880/farm/phone and create a code.
+On your phone, open https://smartfarm-pocket.pages.dev/ and install it
+from the browser menu (on iPhone, Share > Add to Home Screen). Open the
+installed app and enter the four digits within two minutes. Scan the QR
+instead to use your browser. Match the number and approve on the PC.
+Keep the farm running. Enable notifications in Alerts, then use Send test
+notification on the PC. Swipe or tap to switch areas. Controls can run
+one sprinkler, the selected area, or the whole farm for 10 seconds.
+One phone pairs at a time. Disconnect on the PC to stop sharing.
+
+Local links while running
+Dashboard        http://127.0.0.1:18880/farm-dashboard/
+Node-RED editor  http://127.0.0.1:18880/farm-editor/
+Farm monitor     http://127.0.0.1:18881/
+Service health   http://127.0.0.1:18880/farm/v1/health
+Live state       http://127.0.0.1:18880/farm/v1/state
+East history     http://127.0.0.1:18880/farm/v1/history?controller=field-east&limit=60
+ThingSpeak setup http://127.0.0.1:18880/farm/setup
+
+Online references
+Open the Wokwi project above and press Play. The three dials on the left
+simulate nitrogen, phosphorus and potassium. Read NPK in mg/kg in Serial.
+Project/Wokwi ESP32 contains the same circuit. No Wokwi CI is needed.
+
+Anyone can view the charts without signing in. For uploads, the launcher
+reuses channel 3611600 on the configured Windows
+account. A local setup in this copy takes priority. On another computer,
+use ThingSpeak setup with authorized channel keys. No keys ship with SmartFarm.
+While the game runs, uploads rotate through the areas every 16 seconds.
+Check the entry status for NPK in mg/kg. The console shows upload status.
+
+Where to find things
+Project   SmartFarm Node-RED Guide.pdf and the editable Word copy,
+          Wokwi ESP32/sketch.ino and MATLAB/AnalyzeFarm.m
+Game      Packaged Unreal game
+Services  Local software and the original Node-RED flow in gateway/flows.json
+Saved     Windows settings, logs and history created on this PC. Keep private.
+Linux stores local data under ~/.local/state/smartfarm by default.

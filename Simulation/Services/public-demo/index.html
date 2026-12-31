@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Readings and actuator decisions from the SmartFarm Node-RED gateway.">
+  <title>SmartFarm monitoring</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <span class="brand">SmartFarm</span>
+    <a id="wokwi-link" hidden>Open ESP32 circuit <span aria-hidden="true">↗</span></a>
+  </header>
+  <main>
+    <section class="summary" aria-labelledby="title">
+      <div>
+        <h1 id="title">Farm monitoring</h1>
+        <p>Live sensor readings and controller decisions from Node-RED.</p>
+      </div>
+      <dl class="connections" aria-label="Service status">
+        <div><dt>Node-RED</dt><dd id="gateway">Checking</dd></div>
+        <div><dt>Mosquitto</dt><dd id="broker">Checking</dd></div>
+      </dl>
+    </section>
+    <p id="status" class="status-line" role="status">Connecting to the farm…</p>
+    <section id="controllers" class="controllers" aria-label="Farm controller readings"></section>
+    <footer>Read-only view. The farm updates about every two seconds while its services are running.</footer>
+  </main>
+  <template id="controller-card">
+    <article class="controller">
+      <header class="controller-header">
+        <div><h2 data-name></h2><p class="source" data-source></p></div>
+        <span class="connection-badge" data-connection></span>
+      </header>
+      <dl class="readings">
+        <div class="soil"><dt>Soil moisture</dt><dd data-soil></dd><progress data-moisture max="100" aria-label="Soil moisture"></progress></div>
+        <div><dt>Temperature</dt><dd data-temp></dd></div>
+        <div><dt>Humidity</dt><dd data-humidity></dd></div>
+        <div><dt>Daylight</dt><dd data-daylight></dd></div>
+        <div><dt>Local rainfall</dt><dd data-rain></dd></div>
+        <div><dt>Reservoir</dt><dd data-tank></dd></div>
+        <div><dt>Water flow</dt><dd data-flow></dd></div>
+      </dl>
+      <section class="nutrients" data-nutrients hidden>
+        <h3>Average soil nutrients <span>mg/kg</span></h3>
+        <dl>
+          <div><dt>Nitrogen</dt><dd data-nitrogen></dd></div>
+          <div><dt>Phosphorus</dt><dd data-phosphorus></dd></div>
+          <div><dt>Potassium</dt><dd data-potassium></dd></div>
+        </dl>
+        <details data-plots>
+          <summary data-summary></summary>
+          <table aria-label="Crop development and soil nutrients per probe in mg/kg">
+            <thead>
+              <tr><th>Probe</th><th>Crop</th><th>N</th><th>P</th><th>K</th></tr>
+            </thead>
+            <tbody data-probes></tbody>
+          </table>
+        </details>
+      </section>
+      <div class="decision">
+        <span class="decision-title">Controller decision</span>
+        <strong data-reason></strong>
+        <ul class="actuators" aria-label="Actuator state">
+          <li data-irrigation></li><li data-ventilation></li><li data-lighting></li>
+        </ul>
+      </div>
+    </article>
+  </template>
+</body>
+</html>

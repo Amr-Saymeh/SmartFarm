@@ -1,0 +1,3109 @@
+[
+  {
+    "id": "smart-farm",
+    "type": "tab",
+    "label": "Farm Automation",
+    "disabled": false,
+    "info": "Follow a sample from left to right. The top wire of each yellow switch means yes. The ESP32 returns the final decision. Open Debug and click Send a ping to test Mosquitto."
+  },
+  {
+    "id": "farm-dash-monitor",
+    "type": "tab",
+    "label": "Dashboard",
+    "disabled": false,
+    "info": "Select one area per browser. MQTT wildcard averages drive the live readings. The probe check compares all numeric soil reports with the readings accepted after removing flagged and invalid values. The first bad sample is suspect. The next consecutive bad sample confirms it. A valid sample records recovery."
+  },
+  {
+    "id": "farm-lab-broker",
+    "type": "mqtt-broker",
+    "name": "SmartFarm Mosquitto",
+    "broker": "127.0.0.1",
+    "port": "${SMARTFARM_LAB_PORT}",
+    "clientid": "",
+    "autoConnect": false,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthPayload": "",
+    "birthMsg": {},
+    "closeTopic": "",
+    "closeQos": "0",
+    "closePayload": "",
+    "closeMsg": {},
+    "willTopic": "",
+    "willQos": "0",
+    "willPayload": "",
+    "willMsg": {}
+  },
+  {
+    "type": "group",
+    "id": "water-logic",
+    "name": "1   Watering rules     /     Top wire means yes",
+    "z": "smart-farm",
+    "x": 30,
+    "y": 30,
+    "w": 1135,
+    "h": 335,
+    "style": {
+      "label": true,
+      "stroke": "#a2bda9",
+      "fill": "#a2bda9",
+      "fill-opacity": 0.09
+    },
+    "nodes": [
+      "in-samples",
+      "water-input",
+      "safe-water",
+      "alarm-heat",
+      "dry-soil",
+      "hot-soil",
+      "request-stop",
+      "request-alarm",
+      "request-dry",
+      "request-hot",
+      "request-hold",
+      "send-sample",
+      "water-ack",
+      "water-publish"
+    ]
+  },
+  {
+    "id": "in-samples",
+    "type": "http in",
+    "z": "smart-farm",
+    "name": "From Unreal",
+    "url": "/farm/v1/samples",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 125,
+    "y": 92,
+    "wires": [
+      [
+        "water-input"
+      ]
+    ],
+    "g": "water-logic"
+  },
+  {
+    "id": "water-input",
+    "type": "function",
+    "z": "smart-farm",
+    "name": "Read sensors",
+    "x": 300,
+    "y": 92,
+    "wires": [
+      [
+        "safe-water"
+      ]
+    ],
+    "func": "const { sensor: s, thresholds: t, equipment: e, controller } = msg.payload ?? {};\nif (!s || !t || !e) { msg.block = true; return msg; }\nconst readings = [s.soilA, s.soilB].filter(Number.isFinite);\nmsg.soil = readings.reduce((a, b) => a + b, 0) / readings.length;\nmsg.temp = s.temperatureC ?? -100;\nmsg.fire = t.fireTempOn ?? 55;\nmsg.start = t.soilOn;\nconst sheltered = String(controller).startsWith('greenhouse');\nconst usable = readings.length === 1 || (readings.length === 2 && Math.abs(s.soilA - s.soilB) <= 22);\nconst dryWeather = sheltered || (Number.isFinite(s.rainMmH) && s.rainMmH < 0.8);\nmsg.block = !(e.pump && e.irrigation && Number.isFinite(s.tankPct) && s.tankPct >= t.tankMin)\n    || (msg.temp < msg.fire && (!usable || !dryWeather || msg.soil >= t.soilOff));\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "Check the pump, tank, outdoor rain and probe agreement. Fire can bypass rain and soil checks only. The gateway also validates every packet before it can reach MQTT.",
+    "g": "water-logic"
+  },
+  {
+    "id": "safe-water",
+    "type": "switch",
+    "z": "smart-farm",
+    "name": "Blocked?",
+    "x": 470,
+    "y": 92,
+    "wires": [
+      [
+        "request-stop"
+      ],
+      [
+        "alarm-heat"
+      ]
+    ],
+    "property": "block",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "true"
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 2,
+    "outputLabels": [
+      "Yes",
+      "No"
+    ],
+    "g": "water-logic"
+  },
+  {
+    "id": "alarm-heat",
+    "type": "switch",
+    "z": "smart-farm",
+    "name": "Fire ≥ limit?",
+    "x": 470,
+    "y": 153,
+    "wires": [
+      [
+        "request-alarm"
+      ],
+      [
+        "dry-soil"
+      ]
+    ],
+    "property": "temp",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "gte",
+        "v": "fire",
+        "vt": "msg"
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 2,
+    "outputLabels": [
+      "Yes",
+      "No"
+    ],
+    "g": "water-logic"
+  },
+  {
+    "id": "dry-soil",
+    "type": "switch",
+    "z": "smart-farm",
+    "name": "Dry soil?",
+    "x": 470,
+    "y": 212,
+    "wires": [
+      [
+        "request-dry"
+      ],
+      [
+        "hot-soil"
+      ]
+    ],
+    "property": "soil",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "lte",
+        "v": "start",
+        "vt": "msg"
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 2,
+    "outputLabels": [
+      "Yes",
+      "No"
+    ],
+    "g": "water-logic"
+  },
+  {
+    "id": "hot-soil",
+    "type": "switch",
+    "z": "smart-farm",
+    "name": "Heat ≥ 35 °C?",
+    "x": 470,
+    "y": 270,
+    "wires": [
+      [
+        "request-hot"
+      ],
+      [
+        "request-hold"
+      ]
+    ],
+    "property": "temp",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "gte",
+        "v": "35",
+        "vt": "num"
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 2,
+    "outputLabels": [
+      "Yes",
+      "No"
+    ],
+    "g": "water-logic"
+  },
+  {
+    "id": "request-stop",
+    "type": "change",
+    "z": "smart-farm",
+    "name": "Water off",
+    "x": 675,
+    "y": 83,
+    "wires": [
+      [
+        "send-sample"
+      ]
+    ],
+    "rules": [
+      {
+        "t": "set",
+        "p": "water",
+        "pt": "msg",
+        "to": "stop",
+        "tot": "str"
+      }
+    ],
+    "g": "water-logic"
+  },
+  {
+    "id": "request-alarm",
+    "type": "change",
+    "z": "smart-farm",
+    "name": "Fire response",
+    "x": 675,
+    "y": 140,
+    "wires": [
+      [
+        "send-sample"
+      ]
+    ],
+    "rules": [
+      {
+        "t": "set",
+        "p": "water",
+        "pt": "msg",
+        "to": "fire",
+        "tot": "str"
+      }
+    ],
+    "g": "water-logic"
+  },
+  {
+    "id": "request-dry",
+    "type": "change",
+    "z": "smart-farm",
+    "name": "Dry soil start",
+    "x": 675,
+    "y": 197,
+    "wires": [
+      [
+        "send-sample"
+      ]
+    ],
+    "rules": [
+      {
+        "t": "set",
+        "p": "water",
+        "pt": "msg",
+        "to": "dry",
+        "tot": "str"
+      }
+    ],
+    "g": "water-logic"
+  },
+  {
+    "id": "request-hot",
+    "type": "change",
+    "z": "smart-farm",
+    "name": "Start earlier",
+    "x": 675,
+    "y": 254,
+    "wires": [
+      [
+        "send-sample"
+      ]
+    ],
+    "rules": [
+      {
+        "t": "set",
+        "p": "water",
+        "pt": "msg",
+        "to": "heat",
+        "tot": "str"
+      }
+    ],
+    "g": "water-logic"
+  },
+  {
+    "id": "request-hold",
+    "type": "change",
+    "z": "smart-farm",
+    "name": "Normal cycle",
+    "x": 675,
+    "y": 311,
+    "wires": [
+      [
+        "send-sample"
+      ]
+    ],
+    "rules": [
+      {
+        "t": "set",
+        "p": "water",
+        "pt": "msg",
+        "to": "auto",
+        "tot": "str"
+      }
+    ],
+    "g": "water-logic"
+  },
+  {
+    "id": "send-sample",
+    "type": "function",
+    "z": "smart-farm",
+    "name": "To ESP32",
+    "x": 855,
+    "y": 190,
+    "wires": [
+      [
+        "water-ack"
+      ],
+      [
+        "water-publish"
+      ]
+    ],
+    "func": "return global.get('farm').routeIrrigation(msg);",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "Validate the run and sequence. Send farm/<area>/sample at QoS 1 plus the numbered sensor readings. The controller decides with its own equipment protections.",
+    "outputLabels": [
+      "Unreal response",
+      "Mosquitto topics"
+    ],
+    "g": "water-logic"
+  },
+  {
+    "id": "water-ack",
+    "type": "http response",
+    "z": "smart-farm",
+    "name": "Receipt",
+    "statusCode": "",
+    "headers": {},
+    "x": 1045,
+    "y": 145,
+    "wires": [],
+    "g": "water-logic"
+  },
+  {
+    "id": "water-publish",
+    "type": "mqtt out",
+    "z": "smart-farm",
+    "name": "MQTT out",
+    "x": 1045,
+    "y": 235,
+    "wires": [],
+    "topic": "",
+    "qos": "",
+    "retain": "false",
+    "broker": "farm-lab-broker",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "g": "water-logic"
+  },
+  {
+    "type": "group",
+    "id": "water-output",
+    "name": "2   Controller decisions     /     Watch changes in Debug",
+    "z": "smart-farm",
+    "x": 30,
+    "y": 389,
+    "w": 797,
+    "h": 163,
+    "style": {
+      "label": true,
+      "stroke": "#99b5ce",
+      "fill": "#99b5ce",
+      "fill-opacity": 0.09
+    },
+    "nodes": [
+      "water-native",
+      "water-board",
+      "water-result",
+      "water-changed",
+      "water-debug"
+    ]
+  },
+  {
+    "id": "water-native",
+    "type": "mqtt in",
+    "z": "smart-farm",
+    "name": "Controllers",
+    "x": 139,
+    "y": 448,
+    "wires": [
+      [
+        "water-result"
+      ]
+    ],
+    "topic": "farm/+/decision",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "farm-lab-broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "g": "water-output"
+  },
+  {
+    "id": "water-board",
+    "type": "mqtt in",
+    "z": "smart-farm",
+    "name": "East ESP32",
+    "x": 139,
+    "y": 507,
+    "wires": [
+      [
+        "water-result"
+      ]
+    ],
+    "topic": "farm/east-field/+/decision",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "farm-lab-broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "g": "water-output"
+  },
+  {
+    "id": "water-result",
+    "type": "function",
+    "z": "smart-farm",
+    "name": "Sprinkler state",
+    "x": 335,
+    "y": 477,
+    "wires": [
+      [
+        "water-changed"
+      ]
+    ],
+    "func": "const d = msg.payload;\nif (msg.retain || typeof d?.actuators?.irrigation !== 'boolean') return;\nmsg.on = d.actuators.irrigation;\nmsg.payload = { sprinklers: msg.on ? 'ON' : 'OFF', reason: d.reason };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "Observe replies by topic. The gateway only applies fresh decisions for the correct run and sequence.",
+    "g": "water-output"
+  },
+  {
+    "type": "rbe",
+    "id": "water-changed",
+    "z": "smart-farm",
+    "name": "Only changes",
+    "x": 520,
+    "y": 477,
+    "wires": [
+      [
+        "water-debug"
+      ]
+    ],
+    "func": "rbe",
+    "gap": "",
+    "start": "",
+    "inout": "out",
+    "septopics": true,
+    "property": "on",
+    "topi": "topic",
+    "g": "water-output"
+  },
+  {
+    "id": "water-debug",
+    "type": "debug",
+    "z": "smart-farm",
+    "name": "Sprinklers",
+    "x": 707,
+    "y": 477,
+    "wires": [],
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "g": "water-output"
+  },
+  {
+    "type": "group",
+    "id": "http-bridge",
+    "name": "3   Local requests     /     Unreal reads decisions from Farm state",
+    "z": "smart-farm",
+    "x": 30,
+    "y": 578,
+    "w": 797,
+    "h": 243,
+    "style": {
+      "label": true,
+      "stroke": "#99b5ce",
+      "fill": "#99b5ce",
+      "fill-opacity": 0.09
+    },
+    "nodes": [
+      "in-state",
+      "in-history",
+      "in-health",
+      "in-cloud",
+      "gateway-request",
+      "http-out",
+      "debug-rejected"
+    ]
+  },
+  {
+    "id": "in-state",
+    "type": "http in",
+    "z": "smart-farm",
+    "name": "Farm state",
+    "url": "/farm/v1/state",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 151,
+    "y": 632,
+    "wires": [
+      [
+        "gateway-request"
+      ]
+    ],
+    "g": "http-bridge"
+  },
+  {
+    "id": "in-history",
+    "type": "http in",
+    "z": "smart-farm",
+    "name": "History",
+    "url": "/farm/v1/history",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 151,
+    "y": 681,
+    "wires": [
+      [
+        "gateway-request"
+      ]
+    ],
+    "g": "http-bridge"
+  },
+  {
+    "id": "in-health",
+    "type": "http in",
+    "z": "smart-farm",
+    "name": "Service health",
+    "url": "/farm/v1/health",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 151,
+    "y": 730,
+    "wires": [
+      [
+        "gateway-request"
+      ]
+    ],
+    "g": "http-bridge"
+  },
+  {
+    "id": "in-cloud",
+    "type": "http in",
+    "z": "smart-farm",
+    "name": "Cloud test",
+    "url": "/farm/v1/cloud",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 151,
+    "y": 779,
+    "wires": [
+      [
+        "gateway-request"
+      ]
+    ],
+    "g": "http-bridge"
+  },
+  {
+    "id": "gateway-request",
+    "type": "function",
+    "z": "smart-farm",
+    "name": "Route request",
+    "x": 406,
+    "y": 700,
+    "wires": [
+      [
+        "http-out"
+      ],
+      [
+        "debug-rejected"
+      ]
+    ],
+    "func": "const action = msg.req.route.path.split('/').pop();\nconst reply = await global.get('farm').route(action, msg);\nreturn [reply, reply.statusCode >= 400 ? {payload: reply.payload.error} : null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "Return status, current decisions and history. Cloud test accepts an outage switch for testing.",
+    "outputLabels": [
+      "HTTP response",
+      "Rejected requests"
+    ],
+    "g": "http-bridge"
+  },
+  {
+    "id": "http-out",
+    "type": "http response",
+    "z": "smart-farm",
+    "name": "JSON reply",
+    "statusCode": "",
+    "headers": {},
+    "x": 685,
+    "y": 664,
+    "wires": [],
+    "g": "http-bridge"
+  },
+  {
+    "id": "debug-rejected",
+    "type": "debug",
+    "z": "smart-farm",
+    "name": "Rejected",
+    "x": 685,
+    "y": 740,
+    "wires": [],
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "g": "http-bridge"
+  },
+  {
+    "type": "group",
+    "id": "lab-demo",
+    "name": "Broker test     /     Click Send a ping",
+    "z": "smart-farm",
+    "x": 850,
+    "y": 389,
+    "w": 315,
+    "h": 432,
+    "style": {
+      "label": true,
+      "stroke": "#c9ad7b",
+      "fill": "#c9ad7b",
+      "fill-opacity": 0.09
+    },
+    "nodes": [
+      "lab-send",
+      "lab-publish",
+      "lab-receive",
+      "lab-reply",
+      "lab-east",
+      "lab-telemetry"
+    ]
+  },
+  {
+    "id": "lab-send",
+    "type": "inject",
+    "z": "smart-farm",
+    "name": "Send a ping",
+    "x": 955,
+    "y": 455,
+    "wires": [
+      [
+        "lab-publish"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "Hello SmartFarm!",
+    "payloadType": "str",
+    "g": "lab-demo"
+  },
+  {
+    "id": "lab-publish",
+    "type": "mqtt out",
+    "z": "smart-farm",
+    "name": "Publish ping",
+    "x": 1060,
+    "y": 511,
+    "wires": [],
+    "topic": "farm/demo/ping",
+    "qos": "0",
+    "retain": "false",
+    "broker": "farm-lab-broker",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "g": "lab-demo"
+  },
+  {
+    "id": "lab-receive",
+    "type": "mqtt in",
+    "z": "smart-farm",
+    "name": "Receive ping",
+    "x": 949,
+    "y": 579,
+    "wires": [
+      [
+        "lab-reply"
+      ]
+    ],
+    "topic": "farm/demo/ping",
+    "qos": "0",
+    "datatype": "utf8",
+    "broker": "farm-lab-broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "g": "lab-demo"
+  },
+  {
+    "id": "lab-reply",
+    "type": "debug",
+    "z": "smart-farm",
+    "name": "Ping received",
+    "x": 1060,
+    "y": 639,
+    "wires": [],
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "g": "lab-demo"
+  },
+  {
+    "id": "lab-east",
+    "type": "mqtt in",
+    "z": "smart-farm",
+    "name": "East field sample",
+    "x": 960,
+    "y": 705,
+    "wires": [
+      [
+        "lab-telemetry"
+      ]
+    ],
+    "topic": "farm/east-field/sample",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "farm-lab-broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "g": "lab-demo"
+  },
+  {
+    "id": "lab-telemetry",
+    "type": "debug",
+    "z": "smart-farm",
+    "name": "Live telemetry",
+    "x": 1050,
+    "y": 770,
+    "wires": [],
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "g": "lab-demo"
+  },
+  {
+    "id": "farm-dash-base",
+    "type": "ui-base",
+    "name": "SmartFarm Demo",
+    "path": "/farm-dashboard",
+    "appIcon": "",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-control",
+      "ui-dropdown",
+      "ui-text",
+      "ui-chart",
+      "ui-gauge",
+      "ui-table"
+    ],
+    "showPathInSidebar": false,
+    "headerContent": "page",
+    "navigationStyle": "none",
+    "titleBarStyle": "default",
+    "showReconnectNotification": true,
+    "notificationDisplayTime": 2
+  },
+  {
+    "id": "farm-dash-theme",
+    "type": "ui-theme",
+    "name": "SmartFarm",
+    "colors": {
+      "surface": "#214e3a",
+      "primary": "#397650",
+      "bgPage": "#eef3ec",
+      "groupBg": "#fbfcf8",
+      "groupOutline": "#d3dfd3"
+    },
+    "sizes": {
+      "density": "compact",
+      "pagePadding": "10px",
+      "groupGap": "10px",
+      "groupBorderRadius": "9px",
+      "widgetGap": "6px"
+    }
+  },
+  {
+    "id": "farm-dash-page",
+    "type": "ui-page",
+    "name": "SmartFarm   /   Dashboard",
+    "ui": "farm-dash-base",
+    "path": "/overview",
+    "icon": "sprout",
+    "layout": "grid",
+    "theme": "farm-dash-theme",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": 0,
+        "cols": 6
+      },
+      {
+        "name": "Tablet",
+        "px": 576,
+        "cols": 6
+      },
+      {
+        "name": "Small Desktop",
+        "px": 768,
+        "cols": 6
+      },
+      {
+        "name": "Desktop",
+        "px": 1024,
+        "cols": 12
+      }
+    ],
+    "order": 1,
+    "className": "sf-monitor",
+    "visible": "true",
+    "disabled": "false"
+  },
+  {
+    "id": "farm-dash-section-state",
+    "type": "ui-group",
+    "name": "Area and controller",
+    "page": "farm-dash-page",
+    "width": "12",
+    "height": "1",
+    "order": 1,
+    "showTitle": false,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default"
+  },
+  {
+    "id": "farm-dash-section-meters",
+    "type": "ui-group",
+    "name": "Water and soil",
+    "page": "farm-dash-page",
+    "width": "6",
+    "height": "1",
+    "order": 2,
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default"
+  },
+  {
+    "id": "farm-dash-section-beds",
+    "type": "ui-group",
+    "name": "Probes and crops",
+    "page": "farm-dash-page",
+    "width": "12",
+    "height": "1",
+    "order": 5,
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default"
+  },
+  {
+    "id": "farm-dash-section-history",
+    "type": "ui-group",
+    "name": "Recent readings",
+    "page": "farm-dash-page",
+    "width": "12",
+    "height": "1",
+    "order": 6,
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default"
+  },
+  {
+    "type": "group",
+    "id": "farm-dash-mqtt",
+    "name": "1   Probe averages     /     Each + matches one topic level",
+    "z": "farm-dash-monitor",
+    "x": 25,
+    "y": 30,
+    "w": 600,
+    "h": 262,
+    "style": {
+      "label": true,
+      "stroke": "#a2bda9",
+      "fill": "#a2bda9",
+      "fill-opacity": 0.09
+    },
+    "nodes": [
+      "farm-dash-read-temp",
+      "farm-dash-read-moisture",
+      "farm-dash-read-humidity",
+      "farm-dash-read-npk",
+      "farm-dash-mean",
+      "farm-dash-result"
+    ]
+  },
+  {
+    "id": "farm-dash-read-temp",
+    "type": "mqtt in",
+    "z": "farm-dash-monitor",
+    "name": "farm/+/+/temp",
+    "x": 141,
+    "y": 90,
+    "wires": [
+      [
+        "farm-dash-mean"
+      ]
+    ],
+    "topic": "farm/+/+/temp",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "farm-lab-broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "g": "farm-dash-mqtt"
+  },
+  {
+    "id": "farm-dash-read-moisture",
+    "type": "mqtt in",
+    "z": "farm-dash-monitor",
+    "name": "farm/+/+/moisture",
+    "x": 141,
+    "y": 142,
+    "wires": [
+      [
+        "farm-dash-mean"
+      ]
+    ],
+    "topic": "farm/+/+/moisture",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "farm-lab-broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "g": "farm-dash-mqtt"
+  },
+  {
+    "id": "farm-dash-read-humidity",
+    "type": "mqtt in",
+    "z": "farm-dash-monitor",
+    "name": "farm/+/+/humidity",
+    "x": 141,
+    "y": 194,
+    "wires": [
+      [
+        "farm-dash-mean"
+      ]
+    ],
+    "topic": "farm/+/+/humidity",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "farm-lab-broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "g": "farm-dash-mqtt"
+  },
+  {
+    "id": "farm-dash-read-npk",
+    "type": "mqtt in",
+    "z": "farm-dash-monitor",
+    "name": "farm/+/+/npk",
+    "x": 141,
+    "y": 246,
+    "wires": [
+      [
+        "farm-dash-mean"
+      ]
+    ],
+    "topic": "farm/+/+/npk",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "farm-lab-broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "g": "farm-dash-mqtt"
+  },
+  {
+    "id": "farm-dash-mean",
+    "type": "function",
+    "z": "farm-dash-monitor",
+    "name": "Average by area",
+    "x": 335,
+    "y": 168,
+    "wires": [
+      [
+        "farm-dash-result"
+      ]
+    ],
+    "func": "if (msg.retain) return;\nreturn global.get('farm').collectReading(msg.topic, msg.payload);",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "Group by area, run, sample and metric. Wait for each point, skip disconnected readings, and update the Dashboard 2 gauges and charts. For moisture, odd probes are group A and even probes are group B.",
+    "g": "farm-dash-mqtt"
+  },
+  {
+    "id": "farm-dash-result",
+    "type": "debug",
+    "z": "farm-dash-monitor",
+    "name": "Averages",
+    "x": 515,
+    "y": 168,
+    "wires": [],
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "g": "farm-dash-mqtt"
+  },
+  {
+    "type": "group",
+    "id": "farm-dash-select",
+    "name": "2   One area per browser",
+    "z": "farm-dash-monitor",
+    "x": 25,
+    "y": 320,
+    "w": 600,
+    "h": 254,
+    "style": {
+      "label": true,
+      "stroke": "#99b5ce",
+      "fill": "#99b5ce",
+      "fill-opacity": 0.09
+    },
+    "nodes": [
+      "farm-dash-open",
+      "farm-dash-connections",
+      "farm-dash-tick",
+      "farm-dash-area",
+      "farm-dash-view"
+    ]
+  },
+  {
+    "id": "farm-dash-open",
+    "z": "farm-dash-monitor",
+    "x": 139,
+    "y": 380,
+    "name": "Page opened",
+    "type": "ui-event",
+    "ui": "farm-dash-base",
+    "wires": [
+      [
+        "farm-dash-view"
+      ]
+    ],
+    "g": "farm-dash-select"
+  },
+  {
+    "id": "farm-dash-connections",
+    "type": "ui-control",
+    "z": "farm-dash-monitor",
+    "name": "Browser link",
+    "ui": "farm-dash-base",
+    "events": "connect",
+    "inputMode": "payload",
+    "actions": [],
+    "outputs": 1,
+    "x": 139,
+    "y": 439,
+    "wires": [
+      [
+        "farm-dash-view"
+      ]
+    ],
+    "g": "farm-dash-select"
+  },
+  {
+    "id": "farm-dash-tick",
+    "type": "inject",
+    "z": "farm-dash-monitor",
+    "name": "Every second",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "1",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 139,
+    "y": 510,
+    "wires": [
+      [
+        "farm-dash-view"
+      ]
+    ],
+    "g": "farm-dash-select"
+  },
+  {
+    "id": "farm-dash-area",
+    "z": "farm-dash-monitor",
+    "x": 342,
+    "y": 373,
+    "name": "Area",
+    "type": "ui-dropdown",
+    "group": "farm-dash-section-state",
+    "label": "Area",
+    "order": 1,
+    "width": "3",
+    "height": "1",
+    "tooltip": "Select a field or greenhouse",
+    "passthru": false,
+    "multiple": false,
+    "chips": false,
+    "clearable": false,
+    "typeIsComboBox": false,
+    "options": [
+      {
+        "value": "field-east",
+        "label": "East field",
+        "type": "str"
+      },
+      {
+        "value": "field-west",
+        "label": "West field",
+        "type": "str"
+      },
+      {
+        "value": "field-barn",
+        "label": "Barn field",
+        "type": "str"
+      },
+      {
+        "value": "greenhouse",
+        "label": "Main house",
+        "type": "str"
+      },
+      {
+        "value": "greenhouse-nursery",
+        "label": "Nursery",
+        "type": "str"
+      }
+    ],
+    "payload": "",
+    "topic": "area",
+    "topicType": "str",
+    "className": "",
+    "msgTrigger": "onChange",
+    "wires": [
+      [
+        "farm-dash-view"
+      ]
+    ],
+    "g": "farm-dash-select"
+  },
+  {
+    "id": "farm-dash-view",
+    "type": "function",
+    "z": "farm-dash-monitor",
+    "name": "Area view",
+    "x": 329,
+    "y": 493,
+    "wires": [
+      [
+        "farm-dash-area"
+      ],
+      [
+        "farm-dash-meters"
+      ],
+      [
+        "farm-dash-beds"
+      ],
+      [
+        "farm-dash-trends"
+      ],
+      [
+        "farm-dash-status",
+        "farm-dash-activity",
+        "farm-dash-issues",
+        "farm-dash-checks",
+        "farm-dash-no-soilA",
+        "farm-dash-no-soilB"
+      ],
+      [
+        "farm-dash-visible"
+      ],
+      [
+        "farm-dash-inspect"
+      ],
+      [
+        "farm-dash-comparison"
+      ],
+      [
+        "farm-dash-events"
+      ]
+    ],
+    "func": "// Track the selected area separately for every dashboard connection.\nconst dashboard = global.get('dashboard');\nconst viewers = context.get('viewers') || {};\nconst output = dashboard.view(msg, viewers, true);\ncontext.set('viewers', viewers);\nreturn output;",
+    "outputs": 9,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "Open or change an area for this browser. The timer refreshes all open views. Read from dashboard.mjs without touching the controller.",
+    "outputLabels": [
+      "Selection",
+      "Live gauges",
+      "Soil and crops",
+      "Charts",
+      "Status",
+      "Visibility",
+      "Inspect reading",
+      "Raw and accepted means",
+      "Sensor incident log"
+    ],
+    "g": "farm-dash-select"
+  },
+  {
+    "id": "farm-dash-visible",
+    "type": "ui-control",
+    "z": "farm-dash-monitor",
+    "name": "Show meters",
+    "ui": "farm-dash-base",
+    "events": "none",
+    "inputMode": "payload",
+    "actions": [],
+    "outputs": 0,
+    "x": 462,
+    "y": 719,
+    "wires": [],
+    "g": "farm-dash-state"
+  },
+  {
+    "id": "farm-dash-inspect",
+    "type": "debug",
+    "z": "farm-dash-monitor",
+    "name": "Area details",
+    "x": 462,
+    "y": 784,
+    "wires": [],
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "g": "farm-dash-state"
+  },
+  {
+    "type": "group",
+    "id": "farm-dash-state",
+    "name": "3   Controller and sensor checks",
+    "z": "farm-dash-monitor",
+    "x": 25,
+    "y": 645,
+    "w": 600,
+    "h": 402,
+    "style": {
+      "label": true,
+      "stroke": "#99b5ce",
+      "fill": "#99b5ce",
+      "fill-opacity": 0.09
+    },
+    "nodes": [
+      "farm-dash-status",
+      "farm-dash-activity",
+      "farm-dash-issues",
+      "farm-dash-visible",
+      "farm-dash-inspect",
+      "farm-dash-checks",
+      "farm-dash-comparison",
+      "farm-dash-events",
+      "farm-dash-no-soilA",
+      "farm-dash-no-soilB"
+    ]
+  },
+  {
+    "id": "farm-dash-status",
+    "type": "ui-text",
+    "z": "farm-dash-monitor",
+    "x": 187,
+    "y": 719,
+    "group": "farm-dash-section-state",
+    "name": "Last reading",
+    "label": "",
+    "order": 2,
+    "width": "9",
+    "height": "0",
+    "format": "{{msg.payload}}",
+    "layout": "row-left",
+    "style": false,
+    "wrapText": true,
+    "font": "Helvetica",
+    "fontSize": 16,
+    "color": "#223c30",
+    "className": "",
+    "value": "payload.status",
+    "valueType": "msg",
+    "wires": [],
+    "g": "farm-dash-state"
+  },
+  {
+    "id": "farm-dash-activity",
+    "type": "ui-text",
+    "z": "farm-dash-monitor",
+    "x": 187,
+    "y": 784,
+    "group": "farm-dash-section-state",
+    "name": "Actuators",
+    "label": "",
+    "order": 3,
+    "width": "5",
+    "height": "0",
+    "format": "{{msg.payload}}",
+    "layout": "row-left",
+    "style": false,
+    "wrapText": true,
+    "font": "Helvetica",
+    "fontSize": 16,
+    "color": "#223c30",
+    "className": "",
+    "value": "payload.activity",
+    "valueType": "msg",
+    "wires": [],
+    "g": "farm-dash-state"
+  },
+  {
+    "id": "farm-dash-issues",
+    "type": "ui-text",
+    "z": "farm-dash-monitor",
+    "x": 187,
+    "y": 849,
+    "group": "farm-dash-section-state",
+    "name": "Decision and alerts",
+    "label": "",
+    "order": 4,
+    "width": "7",
+    "height": "0",
+    "format": "{{msg.payload}}",
+    "layout": "row-left",
+    "style": false,
+    "wrapText": true,
+    "font": "Helvetica",
+    "fontSize": 16,
+    "color": "#223c30",
+    "className": "",
+    "value": "payload.issues",
+    "valueType": "msg",
+    "wires": [],
+    "g": "farm-dash-state"
+  },
+  {
+    "type": "group",
+    "id": "farm-dash-gauge-box",
+    "name": "4   Area readings",
+    "z": "farm-dash-monitor",
+    "x": 757,
+    "y": 30,
+    "w": 429,
+    "h": 365,
+    "style": {
+      "label": true,
+      "stroke": "#a2bda9",
+      "fill": "#a2bda9",
+      "fill-opacity": 0.09
+    },
+    "nodes": [
+      "farm-dash-meters",
+      "farm-dash-value-soilA",
+      "farm-dash-value-soilB",
+      "farm-dash-value-temperatureC",
+      "farm-dash-value-tankPct",
+      "farm-dash-value-flowLpm",
+      "farm-dash-value-rainMmH",
+      "farm-dash-value-humidityPct",
+      "farm-dash-value-sunPct"
+    ]
+  },
+  {
+    "id": "farm-dash-meters",
+    "type": "function",
+    "z": "farm-dash-monitor",
+    "name": "Readings",
+    "x": 856,
+    "y": 211,
+    "wires": [
+      [
+        "farm-dash-value-soilA"
+      ],
+      [
+        "farm-dash-value-soilB"
+      ],
+      [
+        "farm-dash-value-temperatureC"
+      ],
+      [
+        "farm-dash-value-tankPct"
+      ],
+      [
+        "farm-dash-value-flowLpm"
+      ],
+      [
+        "farm-dash-value-rainMmH"
+      ],
+      [
+        "farm-dash-value-humidityPct"
+      ],
+      [
+        "farm-dash-value-sunPct"
+      ]
+    ],
+    "func": "const keys = [\"soilA\",\"soilB\",\"temperatureC\",\"tankPct\",\"flowLpm\",\"rainMmH\",\"humidityPct\",\"sunPct\"];\nreturn keys.map(key => ({_client: msg._client, payload: msg.payload[key]}));",
+    "outputs": 8,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "Send each current value to its matching gauge.",
+    "outputLabels": [
+      "soilA",
+      "soilB",
+      "temperatureC",
+      "tankPct",
+      "flowLpm",
+      "rainMmH",
+      "humidityPct",
+      "sunPct"
+    ],
+    "g": "farm-dash-gauge-box"
+  },
+  {
+    "id": "farm-dash-value-soilA",
+    "type": "ui-gauge",
+    "z": "farm-dash-monitor",
+    "x": 1072,
+    "y": 79,
+    "group": "farm-dash-section-meters",
+    "name": "Soil A",
+    "title": "Soil A",
+    "order": 1,
+    "width": "3",
+    "height": "3",
+    "value": "payload",
+    "valueType": "msg",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "alwaysShowTitle": true,
+    "floatingTitlePosition": "top-left",
+    "units": "%",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": 0,
+        "color": "#ba8240",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 30,
+        "color": "#4f895c",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 75,
+        "color": "#487cac",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": 0,
+    "max": 100,
+    "sizeThickness": 8,
+    "sizeGap": 2,
+    "sizeKeyThickness": 4,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-gauge-box"
+  },
+  {
+    "id": "farm-dash-value-soilB",
+    "type": "ui-gauge",
+    "z": "farm-dash-monitor",
+    "x": 1072,
+    "y": 119,
+    "group": "farm-dash-section-meters",
+    "name": "Soil B",
+    "title": "Soil B",
+    "order": 2,
+    "width": "3",
+    "height": "3",
+    "value": "payload",
+    "valueType": "msg",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "alwaysShowTitle": true,
+    "floatingTitlePosition": "top-left",
+    "units": "%",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": 0,
+        "color": "#ba8240",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 30,
+        "color": "#4f895c",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 75,
+        "color": "#487cac",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": 0,
+    "max": 100,
+    "sizeThickness": 8,
+    "sizeGap": 2,
+    "sizeKeyThickness": 4,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-gauge-box"
+  },
+  {
+    "id": "farm-dash-value-temperatureC",
+    "type": "ui-gauge",
+    "z": "farm-dash-monitor",
+    "x": 1072,
+    "y": 159,
+    "group": "farm-dash-section-climate",
+    "name": "Mean temp",
+    "title": "Temperature",
+    "order": 1,
+    "width": "2",
+    "height": "3",
+    "value": "payload",
+    "valueType": "msg",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "alwaysShowTitle": true,
+    "floatingTitlePosition": "top-left",
+    "units": "°C",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": -15,
+        "color": "#5084ad",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 10,
+        "color": "#4f895c",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 32,
+        "color": "#c68742",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 55,
+        "color": "#bf5545",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": -15,
+    "max": 65,
+    "sizeThickness": 8,
+    "sizeGap": 2,
+    "sizeKeyThickness": 4,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-gauge-box"
+  },
+  {
+    "id": "farm-dash-value-tankPct",
+    "type": "ui-gauge",
+    "z": "farm-dash-monitor",
+    "x": 1072,
+    "y": 199,
+    "group": "farm-dash-section-meters",
+    "name": "Reservoir",
+    "title": "Reservoir",
+    "order": 3,
+    "width": "3",
+    "height": "3",
+    "value": "payload",
+    "valueType": "msg",
+    "gtype": "gauge-tank",
+    "gstyle": "rounded",
+    "alwaysShowTitle": true,
+    "floatingTitlePosition": "top-left",
+    "units": "%",
+    "icon": "storage-tank",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": 0,
+        "color": "#bd5847",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 12,
+        "color": "#bd883d",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 25,
+        "color": "#4c8a8e",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": 0,
+    "max": 100,
+    "sizeThickness": 13,
+    "sizeGap": 4,
+    "sizeKeyThickness": 6,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-gauge-box"
+  },
+  {
+    "id": "farm-dash-value-flowLpm",
+    "type": "ui-gauge",
+    "z": "farm-dash-monitor",
+    "x": 1072,
+    "y": 239,
+    "group": "farm-dash-section-meters",
+    "name": "Water flow",
+    "title": "Water flow",
+    "order": 4,
+    "width": "3",
+    "height": "3",
+    "value": "payload",
+    "valueType": "msg",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "alwaysShowTitle": true,
+    "floatingTitlePosition": "top-left",
+    "units": "L/min",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": 0,
+        "color": "#4b8b80",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": 0,
+    "max": 120,
+    "sizeThickness": 8,
+    "sizeGap": 2,
+    "sizeKeyThickness": 4,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-gauge-box"
+  },
+  {
+    "id": "farm-dash-value-rainMmH",
+    "type": "ui-gauge",
+    "z": "farm-dash-monitor",
+    "x": 1072,
+    "y": 279,
+    "group": "farm-dash-section-climate",
+    "name": "Rainfall",
+    "title": "Rainfall",
+    "order": 2,
+    "width": "4",
+    "height": "3",
+    "value": "payload",
+    "valueType": "msg",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "alwaysShowTitle": true,
+    "floatingTitlePosition": "top-left",
+    "units": "mm/h",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": 0,
+        "color": "#5086ad",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": 0,
+    "max": 50,
+    "sizeThickness": 8,
+    "sizeGap": 2,
+    "sizeKeyThickness": 4,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-gauge-box"
+  },
+  {
+    "id": "farm-dash-value-humidityPct",
+    "type": "ui-gauge",
+    "z": "farm-dash-monitor",
+    "x": 1072,
+    "y": 319,
+    "group": "farm-dash-section-climate",
+    "name": "Humidity",
+    "title": "Humidity",
+    "order": 3,
+    "width": "2",
+    "height": "3",
+    "value": "payload",
+    "valueType": "msg",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "alwaysShowTitle": true,
+    "floatingTitlePosition": "top-left",
+    "units": "%",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": 0,
+        "color": "#bb8344",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 40,
+        "color": "#43867d",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 75,
+        "color": "#487cac",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": 0,
+    "max": 100,
+    "sizeThickness": 8,
+    "sizeGap": 2,
+    "sizeKeyThickness": 4,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-gauge-box"
+  },
+  {
+    "id": "farm-dash-value-sunPct",
+    "type": "ui-gauge",
+    "z": "farm-dash-monitor",
+    "x": 1072,
+    "y": 359,
+    "group": "farm-dash-section-climate",
+    "name": "Daylight",
+    "title": "Daylight",
+    "order": 4,
+    "width": "2",
+    "height": "3",
+    "value": "payload",
+    "valueType": "msg",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "alwaysShowTitle": true,
+    "floatingTitlePosition": "top-left",
+    "units": "%",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": 0,
+        "color": "#e1ac57",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": 0,
+    "max": 100,
+    "sizeThickness": 8,
+    "sizeGap": 2,
+    "sizeKeyThickness": 4,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-gauge-box"
+  },
+  {
+    "type": "group",
+    "id": "farm-dash-soil-box",
+    "name": "5   Soil and crops",
+    "z": "farm-dash-monitor",
+    "x": 757,
+    "y": 418,
+    "w": 429,
+    "h": 207,
+    "style": {
+      "label": true,
+      "stroke": "#c9ad7b",
+      "fill": "#c9ad7b",
+      "fill-opacity": 0.09
+    },
+    "nodes": [
+      "farm-dash-beds",
+      "farm-dash-value-nitrogenMgKg",
+      "farm-dash-value-phosphorusMgKg",
+      "farm-dash-value-potassiumMgKg",
+      "farm-dash-table"
+    ]
+  },
+  {
+    "id": "farm-dash-beds",
+    "type": "function",
+    "z": "farm-dash-monitor",
+    "name": "Soil and crops",
+    "x": 856,
+    "y": 523,
+    "wires": [
+      [
+        "farm-dash-value-nitrogenMgKg"
+      ],
+      [
+        "farm-dash-value-phosphorusMgKg"
+      ],
+      [
+        "farm-dash-value-potassiumMgKg"
+      ],
+      [
+        "farm-dash-table"
+      ]
+    ],
+    "func": "const keys = [\"nitrogenMgKg\",\"phosphorusMgKg\",\"potassiumMgKg\",\"probes\"];\nreturn keys.map(key => ({_client: msg._client, payload: msg.payload[key]}));",
+    "outputs": 4,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "Send N, P and K in mg/kg and replace the table of individual beds.",
+    "outputLabels": [
+      "nitrogenMgKg",
+      "phosphorusMgKg",
+      "potassiumMgKg",
+      "probes"
+    ],
+    "g": "farm-dash-soil-box"
+  },
+  {
+    "id": "farm-dash-value-nitrogenMgKg",
+    "type": "ui-gauge",
+    "z": "farm-dash-monitor",
+    "x": 1072,
+    "y": 467,
+    "group": "farm-dash-section-climate",
+    "name": "Nitrogen",
+    "title": "Nitrogen",
+    "order": 5,
+    "width": "2",
+    "height": "3",
+    "value": "payload",
+    "valueType": "msg",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "alwaysShowTitle": true,
+    "floatingTitlePosition": "top-left",
+    "units": "mg/kg",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": 0,
+        "color": "#357856",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": 0,
+    "max": 120,
+    "sizeThickness": 8,
+    "sizeGap": 2,
+    "sizeKeyThickness": 4,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-soil-box"
+  },
+  {
+    "id": "farm-dash-value-phosphorusMgKg",
+    "type": "ui-gauge",
+    "z": "farm-dash-monitor",
+    "x": 1072,
+    "y": 508,
+    "group": "farm-dash-section-climate",
+    "name": "Phosphorus",
+    "title": "Phosphorus",
+    "order": 6,
+    "width": "2",
+    "height": "3",
+    "value": "payload",
+    "valueType": "msg",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "alwaysShowTitle": true,
+    "floatingTitlePosition": "top-left",
+    "units": "mg/kg",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": 0,
+        "color": "#b66d21",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": 0,
+    "max": 70,
+    "sizeThickness": 8,
+    "sizeGap": 2,
+    "sizeKeyThickness": 4,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-soil-box"
+  },
+  {
+    "id": "farm-dash-value-potassiumMgKg",
+    "type": "ui-gauge",
+    "z": "farm-dash-monitor",
+    "x": 1072,
+    "y": 549,
+    "group": "farm-dash-section-climate",
+    "name": "Potassium",
+    "title": "Potassium",
+    "order": 7,
+    "width": "2",
+    "height": "3",
+    "value": "payload",
+    "valueType": "msg",
+    "gtype": "gauge-half",
+    "gstyle": "rounded",
+    "alwaysShowTitle": true,
+    "floatingTitlePosition": "top-left",
+    "units": "mg/kg",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": 0,
+        "color": "#416cab",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": 0,
+    "max": 160,
+    "sizeThickness": 8,
+    "sizeGap": 2,
+    "sizeKeyThickness": 4,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-soil-box"
+  },
+  {
+    "id": "farm-dash-table",
+    "type": "ui-table",
+    "z": "farm-dash-monitor",
+    "group": "farm-dash-section-beds",
+    "name": "Probe table",
+    "label": "",
+    "order": 4,
+    "width": "12",
+    "height": 0,
+    "maxrows": 0,
+    "passthru": false,
+    "autocols": false,
+    "showSearch": false,
+    "deselect": true,
+    "selectionType": "none",
+    "columns": [
+      {
+        "title": "Probe",
+        "key": "point",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "start"
+      },
+      {
+        "title": "Signal",
+        "key": "quality",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "start"
+      },
+      {
+        "title": "Raw soil %",
+        "key": "moisture",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "end"
+      },
+      {
+        "title": "°C",
+        "key": "temperature",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "end"
+      },
+      {
+        "title": "RH %",
+        "key": "humidity",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "end"
+      },
+      {
+        "title": "Crop",
+        "key": "crop",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "start"
+      },
+      {
+        "title": "State",
+        "key": "state",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "start"
+      },
+      {
+        "title": "Growth",
+        "key": "growth",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "end"
+      },
+      {
+        "title": "Health",
+        "key": "health",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "end"
+      },
+      {
+        "title": "N",
+        "key": "nitrogen",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "end"
+      },
+      {
+        "title": "P",
+        "key": "phosphorus",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "end"
+      },
+      {
+        "title": "K",
+        "key": "potassium",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "end"
+      }
+    ],
+    "mobileBreakpoint": "sm",
+    "mobileBreakpointType": "defaults",
+    "action": "replace",
+    "className": "",
+    "x": 1072,
+    "y": 588,
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-soil-box"
+  },
+  {
+    "type": "group",
+    "id": "farm-dash-history-box",
+    "name": "6   Recent history",
+    "z": "farm-dash-monitor",
+    "x": 757,
+    "y": 648,
+    "w": 429,
+    "h": 370,
+    "style": {
+      "label": true,
+      "stroke": "#99b5ce",
+      "fill": "#99b5ce",
+      "fill-opacity": 0.09
+    },
+    "nodes": [
+      "farm-dash-trends",
+      "farm-dash-line-soil",
+      "farm-dash-line-temp",
+      "farm-dash-line-tank",
+      "farm-dash-line-flow",
+      "farm-dash-line-rain",
+      "farm-dash-line-humidity",
+      "farm-dash-line-sun",
+      "farm-dash-line-npk"
+    ]
+  },
+  {
+    "id": "farm-dash-trends",
+    "type": "function",
+    "z": "farm-dash-monitor",
+    "name": "Trends",
+    "x": 856,
+    "y": 826,
+    "wires": [
+      [
+        "farm-dash-line-soil"
+      ],
+      [
+        "farm-dash-line-temp"
+      ],
+      [
+        "farm-dash-line-tank"
+      ],
+      [
+        "farm-dash-line-flow"
+      ],
+      [
+        "farm-dash-line-rain"
+      ],
+      [
+        "farm-dash-line-humidity"
+      ],
+      [
+        "farm-dash-line-sun"
+      ],
+      [
+        "farm-dash-line-npk"
+      ]
+    ],
+    "func": "// Replace the displayed series so a change of area never mixes two histories.\nreturn msg.payload.map(points => ({\n    _client: msg._client, action: 'replace', payload: points\n}));",
+    "outputs": 8,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "History is ordered by metric and limited to 60 samples for each area.",
+    "outputLabels": [
+      "soil",
+      "temp",
+      "tank",
+      "flow",
+      "rain",
+      "humidity",
+      "sun",
+      "npk"
+    ],
+    "g": "farm-dash-history-box"
+  },
+  {
+    "id": "farm-dash-line-soil",
+    "type": "ui-chart",
+    "z": "farm-dash-monitor",
+    "group": "farm-dash-section-history",
+    "name": "Soil history",
+    "label": "Soil moisture",
+    "order": 1,
+    "chartType": "line",
+    "category": "name",
+    "categoryType": "property",
+    "xAxisLabel": "",
+    "xAxisProperty": "at",
+    "xAxisPropertyType": "property",
+    "xAxisType": "time",
+    "xAxisFormat": "{HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "xmin": "",
+    "xmax": "",
+    "yAxisLabel": "%",
+    "yAxisProperty": "value",
+    "yAxisPropertyType": "property",
+    "ymin": 0,
+    "ymax": 100,
+    "action": "replace",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 2,
+    "showLegend": true,
+    "removeOlder": 0,
+    "removeOlderUnit": "3600",
+    "removeOlderPoints": "",
+    "colors": [
+      "#438252",
+      "#b27b30",
+      "#438252",
+      "#b27b30",
+      "#34698f",
+      "#237b72",
+      "#526ba0",
+      "#ac642c",
+      "#655582"
+    ],
+    "textColor": [
+      "#324b3d"
+    ],
+    "textColorDefault": false,
+    "gridColor": [
+      "#e0e7dd"
+    ],
+    "gridColorDefault": false,
+    "width": "4",
+    "height": "4",
+    "className": "",
+    "interpolation": "linear",
+    "x": 1072,
+    "y": 698,
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-history-box"
+  },
+  {
+    "id": "farm-dash-line-temp",
+    "type": "ui-chart",
+    "z": "farm-dash-monitor",
+    "group": "farm-dash-section-history",
+    "name": "Temperature",
+    "label": "Average temperature",
+    "order": 2,
+    "chartType": "line",
+    "category": "name",
+    "categoryType": "property",
+    "xAxisLabel": "",
+    "xAxisProperty": "at",
+    "xAxisPropertyType": "property",
+    "xAxisType": "time",
+    "xAxisFormat": "{HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "xmin": "",
+    "xmax": "",
+    "yAxisLabel": "°C",
+    "yAxisProperty": "value",
+    "yAxisPropertyType": "property",
+    "ymin": "",
+    "ymax": "",
+    "action": "replace",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 2,
+    "showLegend": false,
+    "removeOlder": 0,
+    "removeOlderUnit": "3600",
+    "removeOlderPoints": "",
+    "colors": [
+      "#ac642c",
+      "#438252",
+      "#b27b30",
+      "#34698f",
+      "#237b72",
+      "#526ba0",
+      "#ac642c",
+      "#655582",
+      "#a06f31"
+    ],
+    "textColor": [
+      "#324b3d"
+    ],
+    "textColorDefault": false,
+    "gridColor": [
+      "#e0e7dd"
+    ],
+    "gridColorDefault": false,
+    "width": "4",
+    "height": "4",
+    "className": "",
+    "interpolation": "linear",
+    "x": 1072,
+    "y": 738,
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-history-box"
+  },
+  {
+    "id": "farm-dash-line-tank",
+    "type": "ui-chart",
+    "z": "farm-dash-monitor",
+    "group": "farm-dash-section-history",
+    "name": "Tank history",
+    "label": "Reservoir level",
+    "order": 3,
+    "chartType": "line",
+    "category": "name",
+    "categoryType": "property",
+    "xAxisLabel": "",
+    "xAxisProperty": "at",
+    "xAxisPropertyType": "property",
+    "xAxisType": "time",
+    "xAxisFormat": "{HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "xmin": "",
+    "xmax": "",
+    "yAxisLabel": "%",
+    "yAxisProperty": "value",
+    "yAxisPropertyType": "property",
+    "ymin": 0,
+    "ymax": 100,
+    "action": "replace",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 2,
+    "showLegend": false,
+    "removeOlder": 0,
+    "removeOlderUnit": "3600",
+    "removeOlderPoints": "",
+    "colors": [
+      "#526ba0",
+      "#438252",
+      "#b27b30",
+      "#34698f",
+      "#237b72",
+      "#526ba0",
+      "#ac642c",
+      "#655582",
+      "#a06f31"
+    ],
+    "textColor": [
+      "#324b3d"
+    ],
+    "textColorDefault": false,
+    "gridColor": [
+      "#e0e7dd"
+    ],
+    "gridColorDefault": false,
+    "width": "4",
+    "height": "4",
+    "className": "",
+    "interpolation": "linear",
+    "x": 1072,
+    "y": 778,
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-history-box"
+  },
+  {
+    "id": "farm-dash-line-flow",
+    "type": "ui-chart",
+    "z": "farm-dash-monitor",
+    "group": "farm-dash-section-history",
+    "name": "Flow history",
+    "label": "Water flow",
+    "order": 4,
+    "chartType": "line",
+    "category": "name",
+    "categoryType": "property",
+    "xAxisLabel": "",
+    "xAxisProperty": "at",
+    "xAxisPropertyType": "property",
+    "xAxisType": "time",
+    "xAxisFormat": "{HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "xmin": "",
+    "xmax": "",
+    "yAxisLabel": "L/min",
+    "yAxisProperty": "value",
+    "yAxisPropertyType": "property",
+    "ymin": 0,
+    "ymax": "",
+    "action": "replace",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 2,
+    "showLegend": false,
+    "removeOlder": 0,
+    "removeOlderUnit": "3600",
+    "removeOlderPoints": "",
+    "colors": [
+      "#237b72",
+      "#438252",
+      "#b27b30",
+      "#34698f",
+      "#237b72",
+      "#526ba0",
+      "#ac642c",
+      "#655582",
+      "#a06f31"
+    ],
+    "textColor": [
+      "#324b3d"
+    ],
+    "textColorDefault": false,
+    "gridColor": [
+      "#e0e7dd"
+    ],
+    "gridColorDefault": false,
+    "width": "4",
+    "height": "4",
+    "className": "",
+    "interpolation": "linear",
+    "x": 1072,
+    "y": 818,
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-history-box"
+  },
+  {
+    "id": "farm-dash-line-rain",
+    "type": "ui-chart",
+    "z": "farm-dash-monitor",
+    "group": "farm-dash-section-history",
+    "name": "Rain history",
+    "label": "Local rainfall",
+    "order": 5,
+    "chartType": "line",
+    "category": "name",
+    "categoryType": "property",
+    "xAxisLabel": "",
+    "xAxisProperty": "at",
+    "xAxisPropertyType": "property",
+    "xAxisType": "time",
+    "xAxisFormat": "{HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "xmin": "",
+    "xmax": "",
+    "yAxisLabel": "mm/h",
+    "yAxisProperty": "value",
+    "yAxisPropertyType": "property",
+    "ymin": 0,
+    "ymax": "",
+    "action": "replace",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 2,
+    "showLegend": false,
+    "removeOlder": 0,
+    "removeOlderUnit": "3600",
+    "removeOlderPoints": "",
+    "colors": [
+      "#34698f",
+      "#438252",
+      "#b27b30",
+      "#34698f",
+      "#237b72",
+      "#526ba0",
+      "#ac642c",
+      "#655582",
+      "#a06f31"
+    ],
+    "textColor": [
+      "#324b3d"
+    ],
+    "textColorDefault": false,
+    "gridColor": [
+      "#e0e7dd"
+    ],
+    "gridColorDefault": false,
+    "width": "4",
+    "height": "4",
+    "className": "",
+    "interpolation": "linear",
+    "x": 1072,
+    "y": 858,
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-history-box"
+  },
+  {
+    "id": "farm-dash-line-humidity",
+    "type": "ui-chart",
+    "z": "farm-dash-monitor",
+    "group": "farm-dash-section-history",
+    "name": "Humidity trend",
+    "label": "Humidity",
+    "order": 6,
+    "chartType": "line",
+    "category": "name",
+    "categoryType": "property",
+    "xAxisLabel": "",
+    "xAxisProperty": "at",
+    "xAxisPropertyType": "property",
+    "xAxisType": "time",
+    "xAxisFormat": "{HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "xmin": "",
+    "xmax": "",
+    "yAxisLabel": "%",
+    "yAxisProperty": "value",
+    "yAxisPropertyType": "property",
+    "ymin": 0,
+    "ymax": 100,
+    "action": "replace",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 2,
+    "showLegend": false,
+    "removeOlder": 0,
+    "removeOlderUnit": "3600",
+    "removeOlderPoints": "",
+    "colors": [
+      "#437f86",
+      "#438252",
+      "#b27b30",
+      "#34698f",
+      "#237b72",
+      "#526ba0",
+      "#ac642c",
+      "#655582",
+      "#a06f31"
+    ],
+    "textColor": [
+      "#324b3d"
+    ],
+    "textColorDefault": false,
+    "gridColor": [
+      "#e0e7dd"
+    ],
+    "gridColorDefault": false,
+    "width": "4",
+    "height": "4",
+    "className": "",
+    "interpolation": "linear",
+    "x": 1072,
+    "y": 898,
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-history-box"
+  },
+  {
+    "id": "farm-dash-line-sun",
+    "type": "ui-chart",
+    "z": "farm-dash-monitor",
+    "group": "farm-dash-section-history",
+    "name": "Daylight trend",
+    "label": "Daylight",
+    "order": 7,
+    "chartType": "line",
+    "category": "name",
+    "categoryType": "property",
+    "xAxisLabel": "",
+    "xAxisProperty": "at",
+    "xAxisPropertyType": "property",
+    "xAxisType": "time",
+    "xAxisFormat": "{HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "xmin": "",
+    "xmax": "",
+    "yAxisLabel": "%",
+    "yAxisProperty": "value",
+    "yAxisPropertyType": "property",
+    "ymin": 0,
+    "ymax": 100,
+    "action": "replace",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 2,
+    "showLegend": false,
+    "removeOlder": 0,
+    "removeOlderUnit": "3600",
+    "removeOlderPoints": "",
+    "colors": [
+      "#bd883d",
+      "#438252",
+      "#b27b30",
+      "#34698f",
+      "#237b72",
+      "#526ba0",
+      "#ac642c",
+      "#655582",
+      "#a06f31"
+    ],
+    "textColor": [
+      "#324b3d"
+    ],
+    "textColorDefault": false,
+    "gridColor": [
+      "#e0e7dd"
+    ],
+    "gridColorDefault": false,
+    "width": "4",
+    "height": "4",
+    "className": "",
+    "interpolation": "linear",
+    "x": 1072,
+    "y": 938,
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-history-box"
+  },
+  {
+    "id": "farm-dash-line-npk",
+    "type": "ui-chart",
+    "z": "farm-dash-monitor",
+    "group": "farm-dash-section-history",
+    "name": "NPK history",
+    "label": "Mean nutrient levels",
+    "order": 8,
+    "chartType": "line",
+    "category": "name",
+    "categoryType": "property",
+    "xAxisLabel": "",
+    "xAxisProperty": "at",
+    "xAxisPropertyType": "property",
+    "xAxisType": "time",
+    "xAxisFormat": "{HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "xmin": "",
+    "xmax": "",
+    "yAxisLabel": "mg/kg",
+    "yAxisProperty": "value",
+    "yAxisPropertyType": "property",
+    "ymin": 0,
+    "ymax": "",
+    "action": "replace",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 2,
+    "showLegend": true,
+    "removeOlder": 0,
+    "removeOlderUnit": "3600",
+    "removeOlderPoints": "",
+    "colors": [
+      "#357856",
+      "#b66d21",
+      "#416cab"
+    ],
+    "textColor": [
+      "#324b3d"
+    ],
+    "textColorDefault": false,
+    "gridColor": [
+      "#e0e7dd"
+    ],
+    "gridColorDefault": false,
+    "width": "4",
+    "height": "4",
+    "className": "",
+    "interpolation": "linear",
+    "x": 1072,
+    "y": 978,
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-history-box"
+  },
+  {
+    "id": "farm-dash-section-climate",
+    "type": "ui-group",
+    "name": "Climate and nutrients",
+    "page": "farm-dash-page",
+    "width": "6",
+    "height": "1",
+    "order": 3,
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default"
+  },
+  {
+    "id": "farm-dash-section-checks",
+    "type": "ui-group",
+    "name": "Sensor checks",
+    "page": "farm-dash-page",
+    "width": "12",
+    "height": "1",
+    "order": 4,
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default"
+  },
+  {
+    "id": "farm-dash-checks",
+    "type": "ui-text",
+    "z": "farm-dash-monitor",
+    "x": 187,
+    "y": 914,
+    "group": "farm-dash-section-checks",
+    "name": "Probe status",
+    "label": "",
+    "order": 1,
+    "width": "12",
+    "height": "0",
+    "format": "{{msg.payload}}",
+    "layout": "row-left",
+    "style": true,
+    "wrapText": true,
+    "font": "Helvetica",
+    "fontSize": 16,
+    "color": "#254a37",
+    "className": "",
+    "value": "payload.checks",
+    "valueType": "msg",
+    "wires": [],
+    "g": "farm-dash-state"
+  },
+  {
+    "id": "farm-dash-comparison",
+    "type": "ui-chart",
+    "z": "farm-dash-monitor",
+    "group": "farm-dash-section-checks",
+    "name": "Reading impact",
+    "label": "Mean soil moisture",
+    "order": 2,
+    "chartType": "line",
+    "category": "name",
+    "categoryType": "property",
+    "xAxisLabel": "",
+    "xAxisProperty": "at",
+    "xAxisPropertyType": "property",
+    "xAxisType": "time",
+    "xAxisFormat": "{HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "xmin": "",
+    "xmax": "",
+    "yAxisLabel": "%",
+    "yAxisProperty": "value",
+    "yAxisPropertyType": "property",
+    "ymin": "",
+    "ymax": "",
+    "action": "replace",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 2,
+    "showLegend": true,
+    "removeOlder": 0,
+    "removeOlderUnit": "3600",
+    "removeOlderPoints": "",
+    "colors": [
+      "#c45a28",
+      "#24755b"
+    ],
+    "textColor": [
+      "#324b3d"
+    ],
+    "textColorDefault": false,
+    "gridColor": [
+      "#e0e7dd"
+    ],
+    "gridColorDefault": false,
+    "width": "5",
+    "height": "6",
+    "className": "",
+    "interpolation": "linear",
+    "x": 462,
+    "y": 849,
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-state"
+  },
+  {
+    "id": "farm-dash-events",
+    "type": "ui-table",
+    "z": "farm-dash-monitor",
+    "group": "farm-dash-section-checks",
+    "name": "Fault timeline",
+    "label": "Fault timeline",
+    "order": 3,
+    "width": "7",
+    "height": "6",
+    "maxrows": 0,
+    "passthru": false,
+    "autocols": false,
+    "showSearch": false,
+    "deselect": true,
+    "selectionType": "none",
+    "columns": [
+      {
+        "title": "Time",
+        "key": "time",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "start"
+      },
+      {
+        "title": "Probe",
+        "key": "signal",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "start"
+      },
+      {
+        "title": "Stage",
+        "key": "phase",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "start"
+      },
+      {
+        "title": "Reading",
+        "key": "reading",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "end"
+      },
+      {
+        "title": "Raw → accepted",
+        "key": "means",
+        "keyType": "key",
+        "type": "text",
+        "width": "",
+        "align": "end"
+      }
+    ],
+    "mobileBreakpoint": "sm",
+    "mobileBreakpointType": "defaults",
+    "action": "replace",
+    "className": "",
+    "x": 462,
+    "y": 914,
+    "wires": [
+      []
+    ],
+    "g": "farm-dash-state"
+  },
+  {
+    "id": "farm-dash-no-soilA",
+    "type": "ui-text",
+    "z": "farm-dash-monitor",
+    "x": 187,
+    "y": 979,
+    "group": "farm-dash-section-meters",
+    "name": "Soil A offline",
+    "label": "Soil A",
+    "order": 1,
+    "width": "3",
+    "height": "3",
+    "format": "{{msg.payload}}",
+    "layout": "col-center",
+    "style": true,
+    "wrapText": true,
+    "font": "Helvetica",
+    "fontSize": 16,
+    "color": "#936125",
+    "className": "",
+    "value": "payload.noReading",
+    "valueType": "msg",
+    "wires": [],
+    "g": "farm-dash-state"
+  },
+  {
+    "id": "farm-dash-no-soilB",
+    "type": "ui-text",
+    "z": "farm-dash-monitor",
+    "x": 462,
+    "y": 979,
+    "group": "farm-dash-section-meters",
+    "name": "Soil B offline",
+    "label": "Soil B",
+    "order": 2,
+    "width": "3",
+    "height": "3",
+    "format": "{{msg.payload}}",
+    "layout": "col-center",
+    "style": true,
+    "wrapText": true,
+    "font": "Helvetica",
+    "fontSize": 16,
+    "color": "#936125",
+    "className": "",
+    "value": "payload.noReading",
+    "valueType": "msg",
+    "wires": [],
+    "g": "farm-dash-state"
+  },
+  {
+    "id": "farm-dash-small-screens",
+    "type": "ui-template",
+    "z": "farm-dash-monitor",
+    "page": "farm-dash-page",
+    "ui": "",
+    "group": "",
+    "name": "Small screen styles",
+    "templateScope": "page:style",
+    "order": 10,
+    "x": 170,
+    "y": 1080,
+    "width": 0,
+    "height": 0,
+    "className": "",
+    "wires": [
+      []
+    ],
+    "passthru": false,
+    "format": "/* Dashboard hides dial values at narrow widths. Keep the numbers visible. */\n.sf-monitor .nrdb-ui-gauge-size-xxs .nrdb-ui-gauge-value {\n    visibility: visible;\n    padding-top: 5px;\n}\n.sf-monitor .nrdb-ui-gauge-size-xxs .nrdb-ui-gauge-value span {\n    font-size: 13px;\n    line-height: 15px;\n}\n.sf-monitor .nrdb-ui-gauge-size-xxs .nrdb-ui-gauge-value label {\n    font-size: 11px;\n    line-height: 12px;\n}\n@media (max-width: 560px) {\n    .sf-monitor .nrdb-ui-gauge #limits { visibility: hidden; }\n    .sf-monitor .nrdb-ui-gauge-title { font-size: 14px; }\n    .sf-monitor .v-card-text { padding: 10px; }\n}"
+  }
+]
