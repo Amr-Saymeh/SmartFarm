@@ -1,5 +1,9 @@
 # SmartFarm
 
+**[Download SmartFarm from GitHub Releases](https://github.com/Amr-Saymeh/SmartFarm/releases/tag/game-v1)**
+
+Under **Assets**, choose **Source code (zip)**. Extract the whole ZIP, then run `Simulation\Start-SmartFarm.bat` on Windows. The launcher downloads the two game files once (about 605 MB total).
+
 We built a farm in Unreal Engine to see what happens when three fields and two greenhouses share the same weather but need different amounts of water. You can plant a crop, change the soil moisture or give a probe a bad reading and watch the sprinklers respond.
 
 [**Read the report**](Report.pdf) · [Slides](Presentation.pdf) · [System diagram](Architecture.pdf) · [Wokwi ESP32](https://wokwi.com/projects/482788826730855425) · [Public ThingSpeak charts](https://thingspeak.mathworks.com/channels/3611600)
@@ -14,12 +18,26 @@ The circuit runs on its own. [ThingSpeak](https://thingspeak.mathworks.com/chann
 
 ## Run the farm on Windows
 
-1. Choose **Code → Download ZIP** on GitHub, or clone this repository. Extract the whole folder to a short, writable path such as `C:\Farm`.
-2. Double-click [Simulation/Start-SmartFarm.bat](Simulation/Start-SmartFarm.bat). Keep the console open. The first launch downloads two [game files](https://github.com/Amr-Saymeh/SmartFarm/releases/tag/game-v1) if missing, about 605 MB total. The launcher checks each download and reuses it. The full course submission already includes both files.
+1. Open [GitHub Releases](https://github.com/Amr-Saymeh/SmartFarm/releases/tag/game-v1) and select **Assets → Source code (zip)**. Extract the whole ZIP to a short, writable path such as `C:\Farm`.
+2. In the extracted folder, open `Simulation` and double-click `Start-SmartFarm.bat`. Keep the console open. The launcher checks and reuses the game files. The full course ZIP already includes both.
 3. Choose **Enter farm**. Click a field and open the [Node-RED dashboard](http://127.0.0.1:18880/farm-dashboard/) on the same PC. Choose the same area in the dashboard.
 4. When you finish, exit the game and run [Stop-SmartFarm.bat](Simulation/Stop-SmartFarm.bat).
 
 Use Windows 10 or 11 (x64). The Unreal Editor and a Wokwi CI subscription are unnecessary. For a DirectX 12 error, run `Start-SmartFarm.bat --dx11` from the Simulation folder.
+
+<details>
+<summary>If the automatic download fails</summary>
+
+Download both files from [Releases](https://github.com/Amr-Saymeh/SmartFarm/releases/tag/game-v1) and put them in these folders inside the extracted project.
+
+| File | Destination folder |
+| --- | --- |
+| `IOT_Project.exe` | `Simulation\Game\IOT_Project\Binaries\Win64` |
+| `IOT_Project-Windows.ucas` | `Simulation\Game\IOT_Project\Content\Paks` |
+
+Run `Simulation\Start-SmartFarm.bat` again.
+
+</details>
 
 ## What to try first
 

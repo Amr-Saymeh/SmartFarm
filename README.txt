@@ -3,6 +3,12 @@ Internet of Things group project
 
 Amr Saymeh 12323561   Ashour Jarrar 12324069   Kareem Halaweh 12327129
 
+Download SmartFarm from GitHub Releases
+https://github.com/Amr-Saymeh/SmartFarm/releases/tag/game-v1
+Under Assets, choose Source code (zip). Extract the whole ZIP, then run
+Simulation\Start-SmartFarm.bat on Windows. The launcher downloads the two
+game files once. If you have the full course ZIP, both are already included.
+
 Start here
 Open Report.pdf for the project, Presentation.pdf for the talk and
 Architecture.pdf to follow a reading from the field to the controller.
@@ -20,8 +26,7 @@ N, P and K dials change the nutrient readings in the Serial Monitor.
 Run on Windows 10 or 11 (x64)
 1. Extract the whole folder to a short, writable path such as C:\Farm.
 2. Open Simulation\Start-SmartFarm.bat. Leave the console open.
-   The course ZIP includes the game. The GitHub copy downloads two
-   missing files once (about 605 MB), then verifies and reuses them.
+   Allow about 605 MB for the first game download from GitHub.
 3. Choose Enter farm. Click a field to focus on it.
 4. Open the dashboard on the same PC and select the same field.
 5. To stop, exit the game and run Simulation\Stop-SmartFarm.bat.
